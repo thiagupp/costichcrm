@@ -67,8 +67,56 @@
 </style><style id="sales-page-style">
 .sales-heading{display:flex;align-items:center;justify-content:space-between;gap:18px;margin:28px 0}.sales-heading h2{font-size:38px;letter-spacing:-1.3px;margin:0}.sales-heading p{color:#92969e;margin:8px 0 0}.sales-actions{display:flex;gap:10px}.sales-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;margin:28px 0 20px}.sales-metric{background:linear-gradient(145deg,#1a1c1f,#111315);border:1px solid #2c3034;border-radius:19px;padding:20px;min-height:130px}.sales-metric-top{display:flex;justify-content:space-between;align-items:center;color:#989da5;font-size:13px}.sales-metric-icon{display:grid;place-items:center;background:#102f37;color:#04cbf2;width:39px;height:39px;border-radius:12px;font-size:20px}.sales-metric:nth-child(n+2) .sales-metric-icon{background:#183327;color:#36cf7d}.sales-metric strong{display:block;font-size:31px;margin-top:15px}.sales-month{background:#0b0c0e;color:#f6f7f8;border:1px solid #2d3035;border-radius:12px;padding:12px 18px;min-width:260px;margin-bottom:20px}.sales-table-wrap{border:1px solid #2d3035;border-radius:19px;background:linear-gradient(145deg,#191b1d,#111315);overflow:auto}.sales-table{width:100%;min-width:1060px;border-collapse:collapse}.sales-table th{text-align:left;color:#9ba1a9;font-size:12px;font-weight:500;padding:17px 18px;white-space:nowrap}.sales-table td{padding:17px 18px;border-top:1px solid #2d3035;font-size:14px}.sales-table tbody tr:hover{background:#202326}.sales-cost{color:#9a9fa7}.sales-profit{color:#3ed382;font-weight:600}.sales-status{border-radius:100px;padding:5px 10px;font-size:11px;font-weight:700;white-space:nowrap}.sales-status.confirmed{color:#35d482;border:1px solid #2d6748;background:#173b2a}.sales-status.cancelled{color:#ff7c85;border:1px solid #70363e;background:#3c2026}.sales-annul{background:transparent;border:0;color:#f0f2f4;white-space:nowrap;cursor:pointer}.sales-annul:hover{color:#ff5c68}.sales-currency-note{grid-column:1/-1;color:#b0b4ba;font-size:13px;margin:0}.sales-empty{text-align:center;color:#999da4;padding:45px!important}
 @media(max-width:800px){.sales-metrics{grid-template-columns:1fr}.sales-heading{align-items:flex-start;flex-direction:column}.sales-heading h2{font-size:29px}.sales-metric{min-height:110px}.sales-month{width:100%}}
+</style>
+<style id="costich-corporate-theme">
+:root{color-scheme:dark;--brand-red:#d72e3b;--brand-red-hover:#f04350;--silver:#c2c4c9;--graphite:#151517;--border:#303034;--muted:#95969d;font-family:Inter,system-ui,-apple-system,Segoe UI,sans-serif;background:#09090a;color:#e9e9eb}
+html{background:#09090a}body{background:#09090a;color:#e9e9eb}
+aside{background:#070708;border-right:1px solid #29292d;padding:22px 17px}
+aside h1{margin:0 0 26px!important;font-size:0!important;line-height:1}
+.brand-lockup{display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 8px 19px;border-bottom:1px solid #252529;margin-bottom:20px}
+.brand-lockup img{width:100%;max-width:220px;height:80px;object-fit:contain;filter:drop-shadow(0 3px 14px #c9243420)}
+.brand-lockup small{font-size:10px;letter-spacing:3.5px;color:#a4a4a9;font-weight:650}
+.nav-group{color:#77777f;letter-spacing:1.6px;font-weight:700;font-size:10px}
+.nav{color:#a6a6ac;border:1px solid transparent;border-radius:10px;transition:background .18s,border-color .18s,color .18s,transform .18s}
+.nav:hover{background:#1b1b1e;border-color:#323237;color:#f2f2f3;transform:translateX(2px)}
+.nav.active{background:linear-gradient(90deg,#45171c 0%,#201619 65%,#161618 100%);border-left:3px solid #e03a46;border-top:1px solid #58282e;border-right:1px solid #352328;border-bottom:1px solid #352328;color:#fff}
+main{background:radial-gradient(ellipse 70% 35% at 88% 0%,#2a111622,transparent 80%),#09090a}
+header{background:#0d0d0f;border-bottom:1px solid #29292c}
+#globalSearch,input,select,textarea{background:#171719!important;border:1px solid #38383d!important;color:#f1f1f3!important;transition:border-color .2s,box-shadow .2s}
+input:focus,select:focus,textarea:focus{outline:none;border-color:#bb4850!important;box-shadow:0 0 0 3px #bd2e3a25!important}
+#globalSearch::placeholder,input::placeholder{color:#7f8086}
+.btn,#add,button.btn:not(.secondary):not(.danger){background:linear-gradient(135deg,#e13b47,#af1d2a)!important;color:#fff!important;border:1px solid #e64a56!important;box-shadow:0 3px 12px #c52a3519;transition:transform .2s,filter .2s,box-shadow .2s}
+.btn:hover,#add:hover{filter:brightness(1.12);transform:translateY(-1px);box-shadow:0 7px 20px #d72e3b27}
+.btn.secondary,button.btn.secondary{background:#232326!important;color:#d2d2d6!important;border:1px solid #3b3b40!important;box-shadow:none}
+.btn.danger,button.btn.danger{background:#5c2029!important}
+.avatar{background:linear-gradient(145deg,#dedfe2,#7e8188);color:#171719;border:1px solid #e0e0e3}
+.page-heading h2,.section-title{color:#f0f0f2;letter-spacing:-1.1px}
+.page-heading p,p{color:#9a9ba2}
+.card,.panel,.sales-metric,.stock-card,.lead-card,.pipeline-card{background:linear-gradient(145deg,#1c1c1f,#111113)!important;border-color:#323236!important;box-shadow:0 12px 28px #00000018}
+.card{transition:border-color .2s,transform .2s,box-shadow .2s;animation:costich-rise .38s ease both}
+.card:hover{border-color:#5a3a40!important;transform:translateY(-2px);box-shadow:0 14px 30px #0004}
+.card small,.panel h3,th{color:#adaeb4!important}
+.card strong{color:#ececef}
+.metric-icon,.card .metric-icon{background:#391b21!important;color:#e54b55!important}
+.tag{background:#3a2025!important;color:#e9a5ab!important}
+dialog,.client-modal{background:#121214!important;border:1px solid #414146!important;box-shadow:0 26px 90px #000b}
+.client-modal #modalTitle,.client-modal .form-actions{background:#121214!important}
+.client-modal #entryForm input,.client-modal #entryForm select,.client-modal #entryForm textarea{background:#1a1a1c!important;border-color:#38383d!important}
+.client-modal #entryForm input:focus,.client-modal #entryForm select:focus,.client-modal #entryForm textarea:focus{border-color:#db424f!important;box-shadow:0 0 0 2px #c52c382a!important}
+table{color:#e3e3e6}th,td{border-bottom-color:#303035!important}tbody tr:hover{background:#242025!important}
+#authOverlay{background:radial-gradient(ellipse 55% 45% at 50% 32%,#35151c 0%,#101012 55%,#050506 100%)!important}
+.auth-card{width:min(440px,100%);background:linear-gradient(155deg,#1b1b1e,#101012)!important;border:1px solid #3b3337!important;box-shadow:0 28px 90px #000a;padding:35px;border-radius:20px;animation:costich-rise .55s ease both}
+.auth-brand{display:block;width:min(300px,95%);height:116px;object-fit:contain;margin:0 auto 14px;filter:drop-shadow(0 5px 22px #e22a3b20)}
+.auth-card h2{font-size:24px;text-align:center;letter-spacing:-.7px}.auth-card>p{text-align:center}
+.auth-card label{color:#b6b6bc;font-size:13px}
+.auth-card .btn{min-height:46px;margin-top:4px}
+#signOut{border:1px solid #3c3033!important}
+.notice{color:#85858c!important}
+@keyframes costich-rise{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+@media(max-width:850px){aside{padding:14px}.brand-lockup{padding:0 0 9px;margin-bottom:8px;align-items:flex-start}.brand-lockup img{width:145px;height:54px}.brand-lockup small{display:none}#nav{gap:4px}.nav.active{border-left:1px solid #b72c38;border-bottom:2px solid #d73541}.auth-card{padding:24px}}
 </style></head><body>
-<aside><h1>COSTICH<span>CRM</span></h1><nav id="nav"></nav><div class="notice">Versión de prueba conectada a Supabase · No cargar datos comerciales hasta finalizar las pruebas de acceso.</div></aside>
+<aside><div class="brand-lockup"><img src="assets/costich-brand.svg" alt="Costich Automotores"><small>CRM · GESTIÓN COMERCIAL</small></div><nav id="nav"></nav><div class="notice">Gestión comercial · Costich Automotores</div></aside>
 <main><header><div id="topbar"><input id="globalSearch" placeholder="⌕  Buscar..." aria-label="Buscar"/><span id="today"></span><span style="flex:1"></span><button class="btn secondary quick" id="quickClient">♧ Cliente</button><button class="btn secondary quick" id="quickVehicle">▱ Vehículo</button><button class="btn" id="add">＋ Nueva venta</button><span class="avatar">T</span></div><div style="display:none"><h2 id="title">Dashboard</h2><p id="subtitle"></p></div></header><section id="content"></section></main>
 <dialog id="modal"><h3 id="modalTitle"></h3><form id="entryForm"></form></dialog>
 <script>
@@ -234,7 +282,7 @@ document.getElementById('today').textContent=new Intl.DateTimeFormat('es-AR',{we
 #signOut{margin-top:12px;width:100%}
 @media(max-width:850px){#signOut{margin:0;width:auto;white-space:nowrap}#connectionState{display:none}}
 </style>
-<div id="authOverlay"><div class="auth-card"><h2>COSTICH<span style="color:#57a5ff">CRM</span></h2><p>Acceso exclusivo al equipo de Costich Automotores.</p>
+<div id="authOverlay"><div class="auth-card"><img class="auth-brand" src="assets/costich-brand.svg" alt="Costich Automotores"><h2>Acceso a CostichCRM</h2><p>Acceso exclusivo al equipo de Costich Automotores.</p>
 <form id="authForm"><label>Email<input id="authEmail" type="email" autocomplete="username" required></label><label>Contraseña<input id="authPassword" type="password" autocomplete="current-password" required></label><button class="btn" type="submit">Iniciar sesión</button><span id="authError" role="alert"></span></form>
 <p style="font-size:12px">Las cuentas son creadas por el administrador. No hay registro público.</p></div></div>
 <script>
