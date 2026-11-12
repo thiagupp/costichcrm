@@ -303,11 +303,11 @@ editing=item?.id||null;const d=definitions[section],form=document.getElementById
 const isClient=section==='clientes',isSale=section==='ventas',isVehicle=section==='vehiculos';document.getElementById('modalTitle').textContent=isVehicle?(item?'✏️ Editar vehículo':'🚗 Registrar vehículo'):(item?'✏️ Editar ':'➕ Nuevo ')+d.singular;
 form.classList.toggle('client-form',isClient);form.classList.toggle('sale-form',isSale);form.classList.toggle('vehicle-form',isVehicle);document.getElementById('modal').classList.toggle('client-modal',isClient);document.getElementById('modal').classList.toggle('sale-modal',isSale);document.getElementById('modal').classList.toggle('vehicle-modal',isVehicle);
 d.fields.forEach(([key,label,type,options])=>{
- const wrap=el('label',{class:'field-'+key},label);
+ const wrap=el('label',{class:'field-'+key},label.replace(' *','')+(['nombre','marca','modelo'].includes(key)||(isSale&&['cliente','vehiculo','importe'].includes(key))?' *':' · opcional'));
  let control;
  if(type==='select'||type==='seller'||type.startsWith('relation-'))control=el('select',{name:key});
  else if(type==='textarea')control=el('textarea',{name:key,rows:'4'});
- else control=el('input',{name:key,type:type,required:['nombre','marca','modelo','detalle'].includes(key)?'required':undefined});
+ else control=el('input',{name:key,type:type,required:['nombre','marca','modelo'].includes(key)?'required':undefined});
  if(type==='select')options.forEach(opt=>control.append(el('option',{value:opt},opt||'—')));
  if(type==='seller'){control.append(el('option',{value:''},isSale?'Yo':'Sin asignar'));(window.teamProfiles||[]).forEach(p=>control.append(el('option',{value:p.id},p.nombre||'Usuario')))}
  if(type.startsWith('relation-')){control.append(el('option',{value:''},isSale?'Seleccionar...':'Sin asignar'));(type==='relation-cliente'?state.clientes:state.vehiculos.filter(v=>type==='relation-cliente'||v.estado!=='Vendido'||v.id===item?.vehiculo)).forEach(x=>control.append(el('option',{value:x.id},type==='relation-cliente'?x.nombre:x.marca+' '+x.modelo)))}
@@ -415,10 +415,10 @@ const logoutButton=document.createElement('button');logoutButton.id='signOut';lo
 logoutButton.onclick=async()=>{await db.auth.signOut();signedInUser=null;for(const t of linkedTables)state[t]=[];render();authOverlay.hidden=false;document.getElementById('authPassword').value=''};
 async function saveRecord(t,data,editingId){
   if(!signedInUser)throw Error('No hay sesión iniciada.');
-  const payload={};for(const key of remoteFieldMap[t])if(data[key]!==undefined)payload[key]=data[key]===''&&['costo','precio','importe','anio'].includes(key)?null:data[key];
+  const payload={};for(const key of remoteFieldMap[t])if(data[key]!==undefined){const value=data[key];payload[key]=value===''?(['costo','precio','importe','kilometraje'].includes(key)?0:['anio','presupuesto','fecha','fecha_nacimiento','fecha_ingreso','ultimo_contacto','proximo_seguimiento','vendedor_asignado','vendedor_id','cliente_id'].includes(key)?null:value):value;}
   for(const key of ['costo','precio','importe'])if(payload[key]===null)payload[key]=0;if(t==='clientes'){if(payload.presupuesto===null)payload.presupuesto=null;if(payload.vendedor_asignado==='')payload.vendedor_asignado=null;if(payload.fecha_nacimiento==='')payload.fecha_nacimiento=null;if(payload.origen==='')payload.origen=null;}
   if(t==='vehiculos'){if(payload.anio===null)delete payload.anio;if(payload.fecha_ingreso==='')payload.fecha_ingreso=null;if(payload.foto_url==='')payload.foto_url=null;}if(t==='ventas'){if(data.cliente!==undefined)payload.cliente_id=looksLikeUuid(data.cliente)?data.cliente:null;if(data.vehiculo!==undefined)payload.vehiculo_id=looksLikeUuid(data.vehiculo)?data.vehiculo:null;if(payload.vendedor_id==='')payload.vendedor_id=signedInUser.id;if(payload.observaciones==='')payload.observaciones=null;}
-  if(t==='tareas')payload.cliente_id=looksLikeUuid(data.cliente)?data.cliente:null;if(t==='leads'){for(const k of ['ultimo_contacto','proximo_seguimiento'])if(payload[k]==='')payload[k]=null;if(payload.presupuesto==='')payload.presupuesto=null;}
+  if(t==='tareas'){payload.cliente_id=looksLikeUuid(data.cliente)?data.cliente:null;if(payload.fecha==='')payload.fecha=null;}if(t==='leads'){for(const k of ['ultimo_contacto','proximo_seguimiento'])if(payload[k]==='')payload[k]=null;if(payload.presupuesto==='')payload.presupuesto=null;}
   if(!editingId)payload.created_by=signedInUser.id;
   const query=editingId?db.from(t).update(payload).eq('id',editingId):db.from(t).insert(payload);
   const {error}=await query;if(error)throw error;
