@@ -21,6 +21,21 @@
 .client-modal .form-actions .btn{min-width:120px}
 .client-modal #entryForm::-webkit-scrollbar{width:7px}.client-modal #entryForm::-webkit-scrollbar-thumb{background:#414347;border-radius:10px}
 @media(max-width:650px){.client-modal #entryForm{grid-template-columns:1fr;padding:12px 18px 18px}.client-modal #modalTitle{padding:20px 18px 6px}.client-modal #entryForm label{grid-column:1/-1}}
+</style><style id="sale-form-style">
+.sale-modal{width:min(820px,calc(100vw - 24px));max-height:94vh;overflow:hidden;padding:0;border-radius:17px;background:#0b0c0e;border:1px solid #292b30}
+.sale-modal::backdrop{background:#000b;backdrop-filter:blur(2px)}
+.sale-modal #modalTitle{font-size:23px;letter-spacing:-.6px;margin:0;padding:25px 28px 9px}
+.sale-modal #entryForm{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:15px 14px;padding:12px 28px 26px;max-height:calc(94vh - 78px);overflow-y:auto}
+.sale-modal #entryForm label{grid-column:span 3;font-size:14px;color:#a1a5ad;gap:9px;min-width:0}
+.sale-modal #entryForm .field-costo{grid-column:span 2}.sale-modal #entryForm .field-moneda{grid-column:span 1}.sale-modal #entryForm .field-importe{grid-column:span 3}
+.sale-modal #entryForm .field-observaciones,.sale-modal #entryForm .sale-profit,.sale-modal #entryForm .form-actions{grid-column:1/-1}
+.sale-modal #entryForm input,.sale-modal #entryForm select,.sale-modal #entryForm textarea{background:#0a0b0d;border:1px solid #292d32;border-radius:12px;color:#f2f3f5;padding:10px 15px;height:45px;outline:none;font-size:15px;width:100%}
+.sale-modal #entryForm textarea{height:75px;resize:vertical}
+.sale-modal #entryForm input:focus,.sale-modal #entryForm select:focus,.sale-modal #entryForm textarea:focus{border-color:#00c9f3}
+.sale-modal .sale-profit{background:linear-gradient(130deg,#191b1d,#121416);border:1px solid #2a2d31;border-radius:18px;padding:20px;display:flex;align-items:center;justify-content:space-between;color:#989da5}
+.sale-modal .sale-profit strong{color:#32c979;font-size:22px}
+.sale-modal .form-actions{margin:0;align-items:center}.sale-modal .form-actions .btn.secondary{background:transparent}.sale-modal .form-actions .btn{padding:13px 21px}
+@media(max-width:650px){.sale-modal #entryForm{grid-template-columns:repeat(2,minmax(0,1fr));padding:10px 16px 18px}.sale-modal #modalTitle{padding:20px 16px 8px}.sale-modal #entryForm label,.sale-modal #entryForm .field-costo,.sale-modal #entryForm .field-importe,.sale-modal #entryForm .field-moneda{grid-column:span 2}}
 </style></head><body>
 <aside><h1>COSTICH<span>CRM</span></h1><nav id="nav"></nav><div class="notice">Versión de prueba conectada a Supabase · No cargar datos comerciales hasta finalizar las pruebas de acceso.</div></aside>
 <main><header><div id="topbar"><input id="globalSearch" placeholder="⌕  Buscar..." aria-label="Buscar"/><span id="today"></span><span style="flex:1"></span><button class="btn secondary quick" id="quickClient">♧ Cliente</button><button class="btn secondary quick" id="quickVehicle">▱ Vehículo</button><button class="btn" id="add">＋ Nueva venta</button><span class="avatar">T</span></div><div style="display:none"><h2 id="title">Dashboard</h2><p id="subtitle"></p></div></header><section id="content"></section></main>
@@ -31,7 +46,7 @@ const KEY='costichcrm_mvp_v1';
 const definitions={
  clientes:{title:'Clientes',singular:'cliente',fields:[['nombre','Nombre y apellido *','text'],['dni_cuit','DNI / CUIT','text'],['email','Email','email'],['telefono','Teléfono','tel'],['whatsapp','WhatsApp','tel'],['localidad','Localidad','text'],['provincia','Provincia','text'],['fecha_nacimiento','Fecha de nacimiento','date'],['vendedor_asignado','Vendedor asignado','seller'],['origen','Origen','select',['','Instagram','Facebook','WhatsApp','Referido','Local','Web','Otro']],['interes','Vehículo de interés','text'],['presupuesto','Presupuesto','number'],['moneda','Moneda','select',['USD','ARS']],['forma_pago','Forma de pago','text'],['nota','Observaciones','textarea'],['estado','Estado','select',['Nuevo','Contactado','Negociación','Cerrado','Perdido']]]},
  vehiculos:{title:'Inventario',singular:'vehículo',fields:[['marca','Marca','text'],['modelo','Modelo','text'],['anio','Año','number'],['patente','Patente','text'],['costo','Costo (ARS)','number'],['precio','Precio de venta (ARS)','number'],['estado','Estado','select',['Disponible','Reservado','Vendido']]]},
- ventas:{title:'Ventas',singular:'venta',fields:[['cliente','Cliente','relation-cliente'],['vehiculo','Vehículo','relation-vehiculo'],['fecha','Fecha','date'],['importe','Importe (ARS)','number'],['costo','Costo (ARS)','number'],['estado','Estado','select',['Pendiente','Concretada','Cancelada']]]},
+ ventas:{title:'Ventas',singular:'venta',fields:[['cliente','Cliente *','relation-cliente'],['vehiculo','Vehículo *','relation-vehiculo'],['importe','Precio final *','number'],['costo','Costo del vehículo','number'],['moneda','Moneda','select',['USD','ARS']],['forma_pago','Forma de pago','select',['Efectivo','Transferencia','Financiación','Permuta','Mixto','Otro']],['senia','Seña','number'],['fecha','Fecha','date'],['vendedor_id','Vendedor','seller'],['observaciones','Observaciones','textarea']]},
  tareas:{title:'Seguimientos',singular:'tarea',fields:[['cliente','Cliente','relation-cliente'],['detalle','Próxima acción','text'],['fecha','Fecha','date'],['estado','Estado','select',['Pendiente','Realizada']]]}
 };
 const sections=['dashboard','clientes','vehiculos','ventas','tareas'];
@@ -50,8 +65,8 @@ function listing(root){const d=definitions[section],panel=el('div',{class:'panel
 function fillTable(table,d){table.replaceChildren();const thead=el('thead'),tr=el('tr');d.fields.slice(0,4).forEach(f=>tr.append(el('th',{},f[1])));tr.append(el('th',{},'Acciones'));thead.append(tr);table.append(thead);const tbody=el('tbody');const items=state[section].filter(item=>Object.values(item).some(v=>String(v).toLowerCase().includes(filter.toLowerCase())));items.forEach(item=>{const row=el('tr');d.fields.slice(0,4).forEach(([key,label,type])=>{let value=item[key]??'—';if(['precio','costo','importe'].includes(key))value=money(value);if(key==='cliente')value=state.clientes.find(x=>x.id===value)?.nombre||'Sin asignar';if(key==='vehiculo'){const v=state.vehiculos.find(x=>x.id===value);value=v?v.marca+' '+v.modelo:'Sin asignar'}const cell=el('td');if(key==='estado')cell.append(el('span',{class:'tag'},value));else cell.textContent=value;row.append(cell)});const action=el('td',{class:'actions'}),edit=el('button',{'aria-label':'Editar'},'Editar'),del=el('button',{'aria-label':'Eliminar'},'Eliminar');edit.onclick=()=>openForm(item);del.onclick=async()=>{if(signedInRole!=='admin'){alert('Solo un administrador puede eliminar registros');return}if(confirm('¿Eliminar este registro?')){try{await removeRecord(section,item.id)}catch(err){alert(safeError(err))}}};action.append(edit,del);row.append(action);tbody.append(row)});if(!items.length){const row=el('tr'),cell=el('td',{colspan:'5',class:'empty'},'No hay registros. Usá «+ Nuevo» para comenzar.');row.append(cell);tbody.append(row)}table.append(tbody)}
 function openForm(item=null){
 editing=item?.id||null;const d=definitions[section],form=document.getElementById('entryForm');form.replaceChildren();
-const isClient=section==='clientes';document.getElementById('modalTitle').textContent=(item?'Editar ':'Nuevo ')+d.singular;
-form.classList.toggle('client-form',isClient);document.getElementById('modal').classList.toggle('client-modal',isClient);
+const isClient=section==='clientes',isSale=section==='ventas';document.getElementById('modalTitle').textContent=(item?'Editar ':'Nuevo ')+d.singular;
+form.classList.toggle('client-form',isClient);form.classList.toggle('sale-form',isSale);document.getElementById('modal').classList.toggle('client-modal',isClient);document.getElementById('modal').classList.toggle('sale-modal',isSale);
 d.fields.forEach(([key,label,type,options])=>{
  const wrap=el('label',{class:'field-'+key},label);
  let control;
@@ -59,16 +74,16 @@ d.fields.forEach(([key,label,type,options])=>{
  else if(type==='textarea')control=el('textarea',{name:key,rows:'4'});
  else control=el('input',{name:key,type:type,required:['nombre','marca','modelo','detalle'].includes(key)?'required':undefined});
  if(type==='select')options.forEach(opt=>control.append(el('option',{value:opt},opt||'—')));
- if(type==='seller'){control.append(el('option',{value:''},'Sin asignar'));(window.teamProfiles||[]).forEach(p=>control.append(el('option',{value:p.id},p.nombre||'Usuario')))}
- if(type.startsWith('relation-')){control.append(el('option',{value:''},'Sin asignar'));(type==='relation-cliente'?state.clientes:state.vehiculos).forEach(x=>control.append(el('option',{value:x.id},type==='relation-cliente'?x.nombre:x.marca+' '+x.modelo)))}
+ if(type==='seller'){control.append(el('option',{value:''},isSale?'Yo':'Sin asignar'));(window.teamProfiles||[]).forEach(p=>control.append(el('option',{value:p.id},p.nombre||'Usuario')))}
+ if(type.startsWith('relation-')){control.append(el('option',{value:''},isSale?'Seleccionar...':'Sin asignar'));(type==='relation-cliente'?state.clientes:state.vehiculos).forEach(x=>control.append(el('option',{value:x.id},type==='relation-cliente'?x.nombre:x.marca+' '+x.modelo)))}
  control.value=item?.[key]??(key==='provincia'?'Santa Fe':key==='moneda'?'USD':type==='date'&&!isClient?new Date().toISOString().slice(0,10):'');
- if(type==='number'){control.min='0';control.step=key==='anio'?'1':'any'}
+ if(type==='number'){control.min='0';control.step=key==='anio'?'1':'any'}if(isSale&&['cliente','vehiculo','importe'].includes(key))control.required=true;
  wrap.append(control);form.append(wrap);
 });
 const actions=el('div',{class:'form-actions'}),cancel=el('button',{type:'button',class:'btn secondary'},'Cancelar'),submit=el('button',{type:'submit',class:'btn'},'Guardar cliente');
-if(!isClient)submit.textContent='Guardar';
+if(!isClient)submit.textContent=isSale?'Confirmar venta':'Guardar';
 cancel.onclick=()=>document.getElementById('modal').close();actions.append(cancel,submit);form.append(actions);
-form.onsubmit=async e=>{e.preventDefault();const data={};new FormData(form).forEach((v,k)=>data[k]=String(v).trim());const button=form.querySelector('[type=submit]');button.disabled=true;try{await saveRecord(section,data,editing);document.getElementById('modal').close()}catch(err){alert(safeError(err))}finally{button.disabled=false}};
+if(isSale){const info=el('div',{class:'sale-profit'},'Ganancia bruta estimada');const value=el('strong',{},'US$ 0');info.append(value);form.append(info);const updateProfit=()=>{const amount=Number(form.elements.importe.value||0),cost=Number(form.elements.costo.value||0),currency=form.elements.moneda.value;value.textContent=(currency==='USD'?'US$ ':'$ ')+new Intl.NumberFormat('es-AR',{maximumFractionDigits:2}).format(amount-cost)};['importe','costo','moneda'].forEach(k=>form.elements[k].addEventListener('input',updateProfit));form.elements.vehiculo.addEventListener('change',()=>{const vehicle=state.vehiculos.find(x=>x.id===form.elements.vehiculo.value);if(vehicle){form.elements.costo.value=vehicle.costo||0;updateProfit()}});updateProfit();form.append(actions)}form.onsubmit=async e=>{e.preventDefault();const data={};new FormData(form).forEach((v,k)=>data[k]=String(v).trim());if(isSale){data.estado='Concretada';if(!data.cliente||!data.vehiculo){alert('Seleccioná un cliente y un vehículo.');return}if(Number(data.senia||0)>Number(data.importe||0)){alert('La seña no puede superar el precio final.');return}}const button=form.querySelector('[type=submit]');button.disabled=true;try{await saveRecord(section,data,editing);document.getElementById('modal').close()}catch(err){alert(safeError(err))}finally{button.disabled=false}};
 document.getElementById('modal').showModal();
 }
 function exportData(){const blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=el('a',{href:url,download:'costichcrm-respaldo.json'});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000)}
@@ -94,7 +109,7 @@ const authOverlay=document.getElementById('authOverlay');
 let signedInUser=null;let signedInRole='vendedor';
 let busy=false;
 const linkedTables=['clientes','vehiculos','ventas','tareas'];
-const remoteFieldMap={clientes:['nombre','dni_cuit','email','telefono','whatsapp','localidad','provincia','fecha_nacimiento','vendedor_asignado','origen','interes','presupuesto','moneda','forma_pago','nota','estado'],vehiculos:['marca','modelo','anio','patente','costo','precio','estado'],ventas:['fecha','importe','costo','estado'],tareas:['detalle','fecha','estado']};
+const remoteFieldMap={clientes:['nombre','dni_cuit','email','telefono','whatsapp','localidad','provincia','fecha_nacimiento','vendedor_asignado','origen','interes','presupuesto','moneda','forma_pago','nota','estado'],vehiculos:['marca','modelo','anio','patente','costo','precio','estado'],ventas:['fecha','importe','costo','estado','moneda','forma_pago','senia','vendedor_id','observaciones'],tareas:['detalle','fecha','estado']};
 const visibleRef={clientes:{},vehiculos:{},ventas:{},tareas:{}};
 function safeError(error){console.error('CostichCRM:',error);return error?.message||'Ocurrió un error. Intentá nuevamente.'}
 function authMessage(s){document.getElementById('authError').textContent=s}
@@ -135,7 +150,7 @@ async function saveRecord(t,data,editingId){
   if(!signedInUser)throw Error('No hay sesión iniciada.');
   const payload={};for(const key of remoteFieldMap[t])if(data[key]!==undefined)payload[key]=data[key]===''&&['costo','precio','importe','anio'].includes(key)?null:data[key];
   for(const key of ['costo','precio','importe'])if(payload[key]===null)payload[key]=0;if(t==='clientes'){if(payload.presupuesto===null)payload.presupuesto=null;if(payload.vendedor_asignado==='')payload.vendedor_asignado=null;if(payload.fecha_nacimiento==='')payload.fecha_nacimiento=null;if(payload.origen==='')payload.origen=null;}
-  if(t==='ventas'){payload.cliente_id=looksLikeUuid(data.cliente)?data.cliente:null;payload.vehiculo_id=looksLikeUuid(data.vehiculo)?data.vehiculo:null;}
+  if(t==='ventas'){payload.cliente_id=looksLikeUuid(data.cliente)?data.cliente:null;payload.vehiculo_id=looksLikeUuid(data.vehiculo)?data.vehiculo:null;if(payload.vendedor_id==='')payload.vendedor_id=signedInUser.id;if(payload.observaciones==='')payload.observaciones=null;}
   if(t==='tareas')payload.cliente_id=looksLikeUuid(data.cliente)?data.cliente:null;
   if(!editingId)payload.created_by=signedInUser.id;
   const query=editingId?db.from(t).update(payload).eq('id',editingId):db.from(t).insert(payload);
