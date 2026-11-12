@@ -1,9 +1,9 @@
 <!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CostichCRM</title>
 <style>
-:root{font-family:Inter,system-ui,Arial;background:#0c1017;color:#f0f4fb}*{box-sizing:border-box}body{margin:0}button,input,select{font:inherit}button{cursor:pointer}aside{width:230px;background:#121a26;border-right:1px solid #263244;min-height:100vh;padding:24px;position:fixed}h1{font-size:22px;margin:0 0 30px}h1 span{color:#57a5ff}.nav{display:block;width:100%;text-align:left;border:0;border-radius:10px;padding:13px;margin:5px 0;background:transparent;color:#aebdd0}.nav.active,.nav:hover{background:#22334b;color:white}main{margin-left:230px;padding:34px;max-width:1500px}header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:28px}h2{margin:0;font-size:27px}p{color:#9fb0c5}.btn{background:#398bff;color:white;border:0;padding:11px 16px;border-radius:9px}.btn.secondary{background:#253346}.btn.danger{background:#71313b}.cards{display:grid;grid-template-columns:repeat(4,minmax(150px,1fr));gap:15px}.card,.panel{background:#151f2d;border:1px solid #28384d;border-radius:14px;padding:20px}.card small{color:#9eafc4}.card strong{display:block;font-size:26px;margin-top:10px}.panel{margin-top:20px;overflow-x:auto}table{width:100%;border-collapse:collapse;text-align:left}th,td{padding:14px;border-bottom:1px solid #2b394d}th{color:#99adc5;font-size:13px}td{font-size:14px}.toolbar{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:15px}input,select{background:#0d1622;color:white;border:1px solid #34455d;border-radius:9px;padding:11px;max-width:100%}.toolbar input{width:300px}.tag{border-radius:20px;background:#243b54;padding:5px 9px;font-size:12px}.actions{display:flex;gap:6px}.actions button{background:#26384e;border:0;color:white;border-radius:6px;padding:7px}dialog{border:1px solid #34465f;border-radius:16px;background:#151f2d;color:white;width:min(520px,95vw)}dialog::backdrop{background:#000b}form{display:grid;gap:12px}form label{display:grid;gap:5px;color:#aebed2;font-size:13px}form input,form select{width:100%}.form-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:12px}.empty{padding:35px;text-align:center;color:#8fa2b8}.notice{color:#f2c77b;font-size:12px;line-height:1.5;margin-top:24px}@media(max-width:850px){aside{position:static;width:auto;min-height:0;padding:12px;display:flex;gap:8px;align-items:center;overflow:auto}aside h1{font-size:16px;margin:0 12px 0 0;white-space:nowrap}.nav{width:auto;white-space:nowrap;margin:0}aside .notice{display:none}main{margin:0;padding:18px}.cards{grid-template-columns:repeat(2,minmax(0,1fr))}header{align-items:flex-start}h2{font-size:22px}}@media(max-width:460px){.cards{grid-template-columns:1fr 1fr}.card{padding:12px}.card strong{font-size:20px}}
+:root{font-family:Inter,system-ui,Arial;background:#0c1017;color:#f0f4fb}*{box-sizing:border-box}body{margin:0}button,input,select{font:inherit}button{cursor:pointer}aside{width:230px;background:#121a26;border-right:1px solid #263244;min-height:100vh;padding:24px;position:fixed}h1{font-size:22px;margin:0 0 30px}h1 span{color:#57a5ff}.nav{display:block;width:100%;text-align:left;border:0;border-radius:10px;padding:13px;margin:5px 0;background:transparent;color:#aebdd0}.nav.active,.nav:hover{background:#22334b;color:white}main{margin-left:230px;padding:34px;max-width:1500px}header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:28px}h2{margin:0;font-size:27px}p{color:#9fb0c5}.btn{background:#398bff;color:white;border:0;padding:11px 16px;border-radius:9px}.btn.secondary{background:#253346}.btn.danger{background:#71313b}.cards{display:grid;grid-template-columns:repeat(4,minmax(150px,1fr));gap:15px}.card,.panel{background:#151f2d;border:1px solid #28384d;border-radius:14px;padding:20px}.card small{color:#9eafc4}.card strong{display:block;font-size:26px;margin-top:10px}.panel{margin-top:20px;overflow-x:auto}table{width:100%;border-collapse:collapse;text-align:left}th,td{padding:14px;border-bottom:1px solid #2b394d}th{color:#99adc5;font-size:13px}td{font-size:14px}.toolbar{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:15px}.auth-card input{width:100%}input,select{background:#0d1622;color:white;border:1px solid #34455d;border-radius:9px;padding:11px;max-width:100%}.toolbar input{width:300px}.tag{border-radius:20px;background:#243b54;padding:5px 9px;font-size:12px}.actions{display:flex;gap:6px}.actions button{background:#26384e;border:0;color:white;border-radius:6px;padding:7px}dialog{border:1px solid #34465f;border-radius:16px;background:#151f2d;color:white;width:min(520px,95vw)}dialog::backdrop{background:#000b}form{display:grid;gap:12px}form label{display:grid;gap:5px;color:#aebed2;font-size:13px}form input,form select{width:100%}.form-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:12px}.empty{padding:35px;text-align:center;color:#8fa2b8}.notice{color:#f2c77b;font-size:12px;line-height:1.5;margin-top:24px}@media(max-width:850px){aside{position:static;width:auto;min-height:0;padding:12px;display:flex;gap:8px;align-items:center;overflow:auto}aside h1{font-size:16px;margin:0 12px 0 0;white-space:nowrap}.nav{width:auto;white-space:nowrap;margin:0}aside .notice{display:none}main{margin:0;padding:18px}.cards{grid-template-columns:repeat(2,minmax(0,1fr))}header{align-items:flex-start}h2{font-size:22px}}@media(max-width:460px){.cards{grid-template-columns:1fr 1fr}.card{padding:12px}.card strong{font-size:20px}}
 </style></head><body>
-<aside><h1>COSTICH<span>CRM</span></h1><nav id="nav"></nav><div class="notice">Versión inicial · Datos guardados únicamente en este navegador. No cargar datos sensibles reales.</div></aside>
+<aside><h1>COSTICH<span>CRM</span></h1><nav id="nav"></nav><div class="notice">Versión de prueba conectada a Supabase · No cargar datos comerciales hasta finalizar las pruebas de acceso.</div></aside>
 <main><header><div><h2 id="title">Dashboard</h2><p id="subtitle">Gestión comercial de Costich Automotores</p></div><button class="btn" id="add">+ Nuevo</button></header><section id="content"></section></main>
 <dialog id="modal"><h3 id="modalTitle"></h3><form id="entryForm"></form></dialog>
 <script>
@@ -16,16 +16,88 @@ const definitions={
  tareas:{title:'Seguimientos',singular:'tarea',fields:[['cliente','Cliente','text'],['detalle','Próxima acción','text'],['fecha','Fecha','date'],['estado','Estado','select',['Pendiente','Realizada']]]}
 };
 const sections=['dashboard','clientes','vehiculos','ventas','tareas'];
-let state=load(),section='dashboard',editing=null,filter='';
+let state={clientes:[],vehiculos:[],ventas:[],tareas:[]},section='dashboard',editing=null,filter='';
 function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&['clientes','vehiculos','ventas','tareas'].every(k=>Array.isArray(s[k])))return s}catch(e){}return{clientes:[],vehiculos:[],ventas:[],tareas:[]}}
-function save(){localStorage.setItem(KEY,JSON.stringify(state))}
+function save(){/* Server-side persistence in Supabase. */}
 function el(tag,attrs={},txt){const n=document.createElement(tag);Object.entries(attrs).forEach(([k,v])=>{if(k==='class')n.className=v;else n.setAttribute(k,v)});if(txt!==undefined)n.textContent=String(txt);return n}
 function money(n){return new Intl.NumberFormat('es-AR',{style:'currency',currency:'ARS',maximumFractionDigits:0}).format(Number(n)||0)}
 function render(){const nav=document.getElementById('nav');nav.replaceChildren();sections.forEach(s=>{const b=el('button',{class:'nav'+(s===section?' active':'')},s==='dashboard'?'▦ Dashboard':s==='clientes'?'♙ Clientes':s==='vehiculos'?'▤ Inventario':s==='ventas'?'▥ Ventas':'◷ Seguimientos');b.onclick=()=>{section=s;filter='';render()};nav.append(b)});document.getElementById('title').textContent=section==='dashboard'?'Dashboard':definitions[section].title;document.getElementById('add').textContent=section==='dashboard'?'Exportar datos':'+ Nuevo';document.getElementById('add').onclick=section==='dashboard'?exportData:()=>openForm();const root=document.getElementById('content');root.replaceChildren();if(section==='dashboard')dashboard(root);else listing(root)}
 function dashboard(root){const ventas=state.ventas.filter(x=>x.estado==='Concretada');const ingresos=ventas.reduce((a,x)=>a+Number(x.importe||0),0);const margen=ventas.reduce((a,x)=>a+Number(x.importe||0)-Number(x.costo||0),0);const data=[['Clientes',state.clientes.length],['Vehículos disponibles',state.vehiculos.filter(x=>x.estado==='Disponible').length],['Ventas concretadas',ventas.length],['Margen bruto registrado',money(margen)]];const cards=el('div',{class:'cards'});data.forEach(([label,value])=>{const c=el('div',{class:'card'});c.append(el('small',{},label),el('strong',{},value));cards.append(c)});root.append(cards);const p=el('div',{class:'panel'});p.append(el('h3',{},'Resumen comercial'),el('p',{},'Importe total de ventas concretadas: '+money(ingresos)),el('p',{},'Seguimientos pendientes: '+state.tareas.filter(x=>x.estado==='Pendiente').length),el('p',{},'El margen bruto no descuenta gastos, impuestos ni comisiones.'));root.append(p)}
 function listing(root){const d=definitions[section],panel=el('div',{class:'panel'}),bar=el('div',{class:'toolbar'}),search=el('input',{placeholder:'Buscar en '+d.title.toLowerCase(),'aria-label':'Buscar'});search.value=filter;search.oninput=()=>{filter=search.value;fillTable(table,d)};bar.append(search);const table=el('table');panel.append(bar,table);root.append(panel);fillTable(table,d)}
-function fillTable(table,d){table.replaceChildren();const thead=el('thead'),tr=el('tr');d.fields.slice(0,4).forEach(f=>tr.append(el('th',{},f[1])));tr.append(el('th',{},'Acciones'));thead.append(tr);table.append(thead);const tbody=el('tbody');const items=state[section].filter(item=>Object.values(item).some(v=>String(v).toLowerCase().includes(filter.toLowerCase())));items.forEach(item=>{const row=el('tr');d.fields.slice(0,4).forEach(([key,label,type])=>{let value=item[key]??'—';if(['precio','costo','importe'].includes(key))value=money(value);const cell=el('td');if(key==='estado')cell.append(el('span',{class:'tag'},value));else cell.textContent=value;row.append(cell)});const action=el('td',{class:'actions'}),edit=el('button',{'aria-label':'Editar'},'Editar'),del=el('button',{'aria-label':'Eliminar'},'Eliminar');edit.onclick=()=>openForm(item);del.onclick=()=>{if(confirm('¿Eliminar este registro?')){state[section]=state[section].filter(x=>x.id!==item.id);save();render()}};action.append(edit,del);row.append(action);tbody.append(row)});if(!items.length){const row=el('tr'),cell=el('td',{colspan:'5',class:'empty'},'No hay registros. Usá «+ Nuevo» para comenzar.');row.append(cell);tbody.append(row)}table.append(tbody)}
-function openForm(item=null){editing=item?.id||null;const d=definitions[section],form=document.getElementById('entryForm');form.replaceChildren();document.getElementById('modalTitle').textContent=(item?'Editar ':'Nuevo ')+d.singular;d.fields.forEach(([key,label,type,options])=>{const wrap=el('label',{},label),control=type==='select'?el('select',{name:key}):el('input',{name:key,type:type,required:['nombre','marca','modelo','cliente','detalle'].includes(key)?'required':undefined});if(type==='select')options.forEach(opt=>control.append(el('option',{value:opt},opt)));control.value=item?.[key]??(type==='date'?new Date().toISOString().slice(0,10):'');wrap.append(control);form.append(wrap)});const actions=el('div',{class:'form-actions'}),cancel=el('button',{type:'button',class:'btn secondary'},'Cancelar'),submit=el('button',{type:'submit',class:'btn'},'Guardar');cancel.onclick=()=>document.getElementById('modal').close();actions.append(cancel,submit);form.append(actions);form.onsubmit=e=>{e.preventDefault();const data={id:editing||crypto.randomUUID()};new FormData(form).forEach((v,k)=>data[k]=String(v).trim());if(editing){state[section]=state[section].map(x=>x.id===editing?data:x)}else state[section].push(data);save();document.getElementById('modal').close();render()};document.getElementById('modal').showModal()}
+function fillTable(table,d){table.replaceChildren();const thead=el('thead'),tr=el('tr');d.fields.slice(0,4).forEach(f=>tr.append(el('th',{},f[1])));tr.append(el('th',{},'Acciones'));thead.append(tr);table.append(thead);const tbody=el('tbody');const items=state[section].filter(item=>Object.values(item).some(v=>String(v).toLowerCase().includes(filter.toLowerCase())));items.forEach(item=>{const row=el('tr');d.fields.slice(0,4).forEach(([key,label,type])=>{let value=item[key]??'—';if(['precio','costo','importe'].includes(key))value=money(value);const cell=el('td');if(key==='estado')cell.append(el('span',{class:'tag'},value));else cell.textContent=value;row.append(cell)});const action=el('td',{class:'actions'}),edit=el('button',{'aria-label':'Editar'},'Editar'),del=el('button',{'aria-label':'Eliminar'},'Eliminar');edit.onclick=()=>openForm(item);del.onclick=async()=>{if(confirm('¿Eliminar este registro?')){try{await removeRecord(section,item.id)}catch(err){alert(safeError(err))}}};action.append(edit,del);row.append(action);tbody.append(row)});if(!items.length){const row=el('tr'),cell=el('td',{colspan:'5',class:'empty'},'No hay registros. Usá «+ Nuevo» para comenzar.');row.append(cell);tbody.append(row)}table.append(tbody)}
+function openForm(item=null){editing=item?.id||null;const d=definitions[section],form=document.getElementById('entryForm');form.replaceChildren();document.getElementById('modalTitle').textContent=(item?'Editar ':'Nuevo ')+d.singular;d.fields.forEach(([key,label,type,options])=>{const wrap=el('label',{},label),control=type==='select'?el('select',{name:key}):el('input',{name:key,type:type,required:['nombre','marca','modelo','cliente','detalle'].includes(key)?'required':undefined});if(type==='select')options.forEach(opt=>control.append(el('option',{value:opt},opt)));control.value=item?.[key]??(type==='date'?new Date().toISOString().slice(0,10):'');wrap.append(control);form.append(wrap)});const actions=el('div',{class:'form-actions'}),cancel=el('button',{type:'button',class:'btn secondary'},'Cancelar'),submit=el('button',{type:'submit',class:'btn'},'Guardar');cancel.onclick=()=>document.getElementById('modal').close();actions.append(cancel,submit);form.append(actions);form.onsubmit=async e=>{e.preventDefault();const data={};new FormData(form).forEach((v,k)=>data[k]=String(v).trim());const submit=form.querySelector('[type=submit]');submit.disabled=true;try{await saveRecord(section,data,editing);document.getElementById('modal').close()}catch(err){alert(safeError(err))}finally{submit.disabled=false}};document.getElementById('modal').showModal()}
 function exportData(){const blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=el('a',{href:url,download:'costichcrm-respaldo.json'});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000)}
 render();
+</script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.86.0/dist/umd/supabase.min.js"></script>
+<style>
+#authOverlay{position:fixed;inset:0;z-index:999;background:#0c1017;display:grid;place-items:center;padding:20px}
+#authOverlay[hidden]{display:none}
+.auth-card{width:min(420px,100%);background:#151f2d;border:1px solid #2c4059;border-radius:18px;padding:28px}
+.auth-card h2{margin:0 0 12px}.auth-card p{line-height:1.5}
+.auth-card form{display:grid;gap:14px}.auth-card input{width:100%}
+#authError{color:#ff9b9b;min-height:20px;font-size:13px}
+#connectionState{font-size:12px;color:#ffca7a;margin-top:14px;max-width:350px}
+#signOut{margin-top:12px;width:100%}
+@media(max-width:850px){#signOut{margin:0;width:auto;white-space:nowrap}#connectionState{display:none}}
+</style>
+<div id="authOverlay"><div class="auth-card"><h2>COSTICH<span style="color:#57a5ff">CRM</span></h2><p>Acceso exclusivo al equipo de Costich Automotores.</p>
+<form id="authForm"><label>Email<input id="authEmail" type="email" autocomplete="username" required></label><label>Contraseña<input id="authPassword" type="password" autocomplete="current-password" required></label><button class="btn" type="submit">Iniciar sesión</button><span id="authError" role="alert"></span></form>
+<p style="font-size:12px">Las cuentas son creadas por el administrador. No hay registro público.</p></div></div>
+<script>
+const db=window.supabase.createClient("https://lvfcgfumjohlrqwcyuxp.supabase.co","sb_publishable_IpaCrf4TsETUdlPeHDMGAg_1RJvSSpj",{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
+const authOverlay=document.getElementById('authOverlay');
+let signedInUser=null;
+let busy=false;
+const linkedTables=['clientes','vehiculos','ventas','tareas'];
+const remoteFieldMap={clientes:['nombre','telefono','interes','estado','nota'],vehiculos:['marca','modelo','anio','patente','costo','precio','estado'],ventas:['fecha','importe','costo','estado'],tareas:['detalle','fecha','estado']};
+const visibleRef={clientes:{},vehiculos:{},ventas:{},tareas:{}};
+function safeError(error){console.error('CostichCRM:',error);return error?.message||'Ocurrió un error. Intentá nuevamente.'}
+function authMessage(s){document.getElementById('authError').textContent=s}
+async function loadRemote(){
+  const result=await Promise.all(linkedTables.map(t=>db.from(t).select('*').order('created_at',{ascending:false})));
+  const failed=result.find(x=>x.error);if(failed)throw failed.error;
+  for(let i=0;i<linkedTables.length;i++){
+    const t=linkedTables[i]; const rows=result[i].data;
+    state[t]=rows.map(x=>{
+      const item={id:x.id};for(const field of remoteFieldMap[t])item[field]=x[field]??'';
+      if(t==='ventas')item.cliente=x.cliente_id||'',item.vehiculo=x.vehiculo_id||'';
+      if(t==='tareas')item.cliente=x.cliente_id||'';
+      return item
+    })
+  }
+  render();
+}
+async function initSession(){
+  const {data:{session},error}=await db.auth.getSession();
+  if(error)throw error;
+  if(!session){authOverlay.hidden=false;return}
+  const {data:profile,error:profileError}=await db.from('profiles').select('rol,nombre').eq('id',session.user.id).maybeSingle();
+  if(profileError)throw profileError;
+  if(!profile){await db.auth.signOut();authOverlay.hidden=false;authMessage('Tu cuenta todavía no fue habilitada por el administrador.');return}
+  signedInUser=session.user;await loadRemote();authOverlay.hidden=true;
+}
+document.getElementById('authForm').addEventListener('submit',async e=>{
+ e.preventDefault();if(busy)return;busy=true;authMessage('');
+ try{
+  const {error}=await db.auth.signInWithPassword({email:document.getElementById('authEmail').value.trim(),password:document.getElementById('authPassword').value});
+  if(error)throw error;
+  await initSession();
+ }catch(err){authMessage(safeError(err))}finally{busy=false}
+});
+const logoutButton=document.createElement('button');logoutButton.id='signOut';logoutButton.className='btn secondary';logoutButton.textContent='Cerrar sesión';document.querySelector('aside').append(logoutButton);
+logoutButton.onclick=async()=>{await db.auth.signOut();signedInUser=null;for(const t of linkedTables)state[t]=[];render();authOverlay.hidden=false;document.getElementById('authPassword').value=''};
+async function saveRecord(t,data,editingId){
+  if(!signedInUser)throw Error('No hay sesión iniciada.');
+  const payload={};for(const key of remoteFieldMap[t])if(data[key]!==undefined)payload[key]=data[key]===''&&['costo','precio','importe','anio'].includes(key)?null:data[key];
+  for(const key of ['costo','precio','importe'])if(payload[key]===null)payload[key]=0;
+  if(t==='ventas'){payload.cliente_id=looksLikeUuid(data.cliente)?data.cliente:null;payload.vehiculo_id=looksLikeUuid(data.vehiculo)?data.vehiculo:null;}
+  if(t==='tareas')payload.cliente_id=looksLikeUuid(data.cliente)?data.cliente:null;
+  if(!editingId)payload.created_by=signedInUser.id;
+  const query=editingId?db.from(t).update(payload).eq('id',editingId):db.from(t).insert(payload);
+  const {error}=await query;if(error)throw error;
+  await loadRemote();
+}
+function looksLikeUuid(s){return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(s))}
+async function removeRecord(t,id){const {error}=await db.from(t).delete().eq('id',id);if(error)throw error;await loadRemote()}
+initSession().catch(err=>authMessage(safeError(err)));
 </script></body></html>
