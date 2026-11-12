@@ -7,6 +7,20 @@
 @media(max-width:1200px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}.chart-grid{grid-template-columns:1fr}#today{display:none}}
 @media(max-width:850px){aside{width:100%;height:auto;position:static;display:block;padding:14px;overflow:auto}aside h1{margin:0 0 8px}.nav-group{display:none}#nav{display:flex;overflow:auto}.nav{white-space:nowrap}main{margin:0;padding:0 16px 24px}header{margin:0 -16px 15px;padding:0 16px;height:auto;min-height:72px}#topbar{flex-wrap:wrap;padding:12px 0}#globalSearch{width:100%;order:3}.page-heading h2{font-size:30px}.card{min-height:140px}}
 @media(max-width:500px){.cards{gap:10px}.card{padding:14px}.card strong{font-size:23px}.card small{font-size:11px}.card .metric-icon{display:none}.chart-grid .panel{min-height:240px}#topbar .quick{display:none}}
+</style><style id="customer-form-style">
+.client-modal{width:min(820px,calc(100vw - 28px));max-height:min(90vh,900px);padding:0;border:1px solid #25282c;background:#0c0d0f;border-radius:16px;overflow:hidden}
+.client-modal::backdrop{background:rgba(0,0,0,.83);backdrop-filter:blur(2px)}
+.client-modal #modalTitle{font-size:23px;font-weight:700;letter-spacing:-.6px;margin:0;padding:26px 28px 8px;background:#0c0d0f}
+.client-modal #entryForm{padding:12px 28px 24px;max-height:calc(90vh - 75px);overflow-y:auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 14px}
+.client-modal #entryForm label{font-size:14px;color:#a3a9b3;gap:9px;min-width:0}
+.client-modal #entryForm input,.client-modal #entryForm select,.client-modal #entryForm textarea{height:44px;background:#0b0c0e;border:1px solid #292c31;border-radius:12px;color:#f3f4f6;padding:10px 15px;outline:none;font-size:15px}
+.client-modal #entryForm textarea{height:112px;resize:vertical}
+.client-modal #entryForm input:focus,.client-modal #entryForm select:focus,.client-modal #entryForm textarea:focus{border-color:#32c9ed;box-shadow:0 0 0 2px #22bfe322}
+.client-modal .field-nombre,.client-modal .field-nota,.client-modal .field-estado,.client-modal .form-actions{grid-column:1/-1}
+.client-modal .form-actions{position:sticky;bottom:-24px;background:#0c0d0f;padding:15px 0 4px;border-top:1px solid #282b30;margin:6px 0 0}
+.client-modal .form-actions .btn{min-width:120px}
+.client-modal #entryForm::-webkit-scrollbar{width:7px}.client-modal #entryForm::-webkit-scrollbar-thumb{background:#414347;border-radius:10px}
+@media(max-width:650px){.client-modal #entryForm{grid-template-columns:1fr;padding:12px 18px 18px}.client-modal #modalTitle{padding:20px 18px 6px}.client-modal #entryForm label{grid-column:1/-1}}
 </style></head><body>
 <aside><h1>COSTICH<span>CRM</span></h1><nav id="nav"></nav><div class="notice">Versión de prueba conectada a Supabase · No cargar datos comerciales hasta finalizar las pruebas de acceso.</div></aside>
 <main><header><div id="topbar"><input id="globalSearch" placeholder="⌕  Buscar..." aria-label="Buscar"/><span id="today"></span><span style="flex:1"></span><button class="btn secondary quick" id="quickClient">♧ Cliente</button><button class="btn secondary quick" id="quickVehicle">▱ Vehículo</button><button class="btn" id="add">＋ Nueva venta</button><span class="avatar">T</span></div><div style="display:none"><h2 id="title">Dashboard</h2><p id="subtitle"></p></div></header><section id="content"></section></main>
@@ -15,7 +29,7 @@
 'use strict';
 const KEY='costichcrm_mvp_v1';
 const definitions={
- clientes:{title:'Clientes',singular:'cliente',fields:[['nombre','Nombre','text'],['telefono','Teléfono','tel'],['interes','Vehículo de interés','text'],['estado','Estado','select',['Nuevo','Contactado','Negociación','Cerrado','Perdido']],['nota','Notas','text']]},
+ clientes:{title:'Clientes',singular:'cliente',fields:[['nombre','Nombre y apellido *','text'],['dni_cuit','DNI / CUIT','text'],['email','Email','email'],['telefono','Teléfono','tel'],['whatsapp','WhatsApp','tel'],['localidad','Localidad','text'],['provincia','Provincia','text'],['fecha_nacimiento','Fecha de nacimiento','date'],['vendedor_asignado','Vendedor asignado','seller'],['origen','Origen','select',['','Instagram','Facebook','WhatsApp','Referido','Local','Web','Otro']],['interes','Vehículo de interés','text'],['presupuesto','Presupuesto','number'],['moneda','Moneda','select',['USD','ARS']],['forma_pago','Forma de pago','text'],['nota','Observaciones','textarea'],['estado','Estado','select',['Nuevo','Contactado','Negociación','Cerrado','Perdido']]]},
  vehiculos:{title:'Inventario',singular:'vehículo',fields:[['marca','Marca','text'],['modelo','Modelo','text'],['anio','Año','number'],['patente','Patente','text'],['costo','Costo (ARS)','number'],['precio','Precio de venta (ARS)','number'],['estado','Estado','select',['Disponible','Reservado','Vendido']]]},
  ventas:{title:'Ventas',singular:'venta',fields:[['cliente','Cliente','relation-cliente'],['vehiculo','Vehículo','relation-vehiculo'],['fecha','Fecha','date'],['importe','Importe (ARS)','number'],['costo','Costo (ARS)','number'],['estado','Estado','select',['Pendiente','Concretada','Cancelada']]]},
  tareas:{title:'Seguimientos',singular:'tarea',fields:[['cliente','Cliente','relation-cliente'],['detalle','Próxima acción','text'],['fecha','Fecha','date'],['estado','Estado','select',['Pendiente','Realizada']]]}
@@ -34,7 +48,29 @@ const cards=el('div',{class:'cards'});metrics.forEach(([label,value,icon,note])=
 const grid=el('div',{class:'chart-grid'});const left=el('div',{class:'panel'});left.append(el('h3',{},'Ingresos por mes (ARS)'));const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 800 260');svg.setAttribute('class','chart-svg');const vals=Array.from({length:6},(_,i)=>{const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-5+i);const key=d.toISOString().slice(0,7);return state.ventas.filter(v=>v.estado==='Concretada'&&String(v.fecha).startsWith(key)).reduce((a,v)=>a+Number(v.importe||0),0)});const max=Math.max(...vals,1);for(let i=0;i<4;i++){const line=document.createElementNS('http://www.w3.org/2000/svg','line');line.setAttribute('x1','20');line.setAttribute('x2','780');line.setAttribute('y1',String(35+i*60));line.setAttribute('y2',String(35+i*60));line.setAttribute('stroke','#33383d');svg.append(line)}const points=vals.map((v,i)=>(35+i*145)+','+(220-v/max*180)).join(' ');const poly=document.createElementNS('http://www.w3.org/2000/svg','polyline');poly.setAttribute('points',points);poly.setAttribute('fill','none');poly.setAttribute('stroke','#0acaf1');poly.setAttribute('stroke-width','4');svg.append(poly);left.append(svg);const right=el('div',{class:'panel'});right.append(el('h3',{},'Stock por marca'));const brands={};stock.forEach(v=>brands[v.marca]=(brands[v.marca]||0)+1);if(stock.length){right.append(el('div',{class:'donut'}));Object.entries(brands).sort((a,b)=>b[1]-a[1]).slice(0,5).forEach(([brand,count])=>right.append(el('p',{},brand+' · '+count)))}else right.append(el('div',{class:'empty'},'Sin vehículos disponibles registrados'));grid.append(left,right);root.append(grid)}
 function listing(root){const d=definitions[section],panel=el('div',{class:'panel'}),bar=el('div',{class:'toolbar'}),search=el('input',{placeholder:'Buscar en '+d.title.toLowerCase(),'aria-label':'Buscar'});search.value=filter;search.oninput=()=>{filter=search.value;fillTable(table,d)};bar.append(search);const table=el('table');panel.append(bar,table);root.append(panel);fillTable(table,d)}
 function fillTable(table,d){table.replaceChildren();const thead=el('thead'),tr=el('tr');d.fields.slice(0,4).forEach(f=>tr.append(el('th',{},f[1])));tr.append(el('th',{},'Acciones'));thead.append(tr);table.append(thead);const tbody=el('tbody');const items=state[section].filter(item=>Object.values(item).some(v=>String(v).toLowerCase().includes(filter.toLowerCase())));items.forEach(item=>{const row=el('tr');d.fields.slice(0,4).forEach(([key,label,type])=>{let value=item[key]??'—';if(['precio','costo','importe'].includes(key))value=money(value);if(key==='cliente')value=state.clientes.find(x=>x.id===value)?.nombre||'Sin asignar';if(key==='vehiculo'){const v=state.vehiculos.find(x=>x.id===value);value=v?v.marca+' '+v.modelo:'Sin asignar'}const cell=el('td');if(key==='estado')cell.append(el('span',{class:'tag'},value));else cell.textContent=value;row.append(cell)});const action=el('td',{class:'actions'}),edit=el('button',{'aria-label':'Editar'},'Editar'),del=el('button',{'aria-label':'Eliminar'},'Eliminar');edit.onclick=()=>openForm(item);del.onclick=async()=>{if(signedInRole!=='admin'){alert('Solo un administrador puede eliminar registros');return}if(confirm('¿Eliminar este registro?')){try{await removeRecord(section,item.id)}catch(err){alert(safeError(err))}}};action.append(edit,del);row.append(action);tbody.append(row)});if(!items.length){const row=el('tr'),cell=el('td',{colspan:'5',class:'empty'},'No hay registros. Usá «+ Nuevo» para comenzar.');row.append(cell);tbody.append(row)}table.append(tbody)}
-function openForm(item=null){editing=item?.id||null;const d=definitions[section],form=document.getElementById('entryForm');form.replaceChildren();document.getElementById('modalTitle').textContent=(item?'Editar ':'Nuevo ')+d.singular;d.fields.forEach(([key,label,type,options])=>{const wrap=el('label',{},label),control=type==='select'?el('select',{name:key}):el('input',{name:key,type:type,required:['nombre','marca','modelo','cliente','detalle'].includes(key)?'required':undefined});if(type==='select')options.forEach(opt=>control.append(el('option',{value:opt},opt)));control.value=item?.[key]??(type==='date'?new Date().toISOString().slice(0,10):'');wrap.append(control);form.append(wrap)});const actions=el('div',{class:'form-actions'}),cancel=el('button',{type:'button',class:'btn secondary'},'Cancelar'),submit=el('button',{type:'submit',class:'btn'},'Guardar');cancel.onclick=()=>document.getElementById('modal').close();actions.append(cancel,submit);form.append(actions);form.onsubmit=async e=>{e.preventDefault();const data={};new FormData(form).forEach((v,k)=>data[k]=String(v).trim());const submit=form.querySelector('[type=submit]');submit.disabled=true;try{await saveRecord(section,data,editing);document.getElementById('modal').close()}catch(err){alert(safeError(err))}finally{submit.disabled=false}};document.getElementById('modal').showModal()}
+function openForm(item=null){
+editing=item?.id||null;const d=definitions[section],form=document.getElementById('entryForm');form.replaceChildren();
+const isClient=section==='clientes';document.getElementById('modalTitle').textContent=(item?'Editar ':'Nuevo ')+d.singular;
+form.classList.toggle('client-form',isClient);document.getElementById('modal').classList.toggle('client-modal',isClient);
+d.fields.forEach(([key,label,type,options])=>{
+ const wrap=el('label',{class:'field-'+key},label);
+ let control;
+ if(type==='select'||type==='seller'||type.startsWith('relation-'))control=el('select',{name:key});
+ else if(type==='textarea')control=el('textarea',{name:key,rows:'4'});
+ else control=el('input',{name:key,type:type,required:['nombre','marca','modelo','detalle'].includes(key)?'required':undefined});
+ if(type==='select')options.forEach(opt=>control.append(el('option',{value:opt},opt||'—')));
+ if(type==='seller'){control.append(el('option',{value:''},'Sin asignar'));(window.teamProfiles||[]).forEach(p=>control.append(el('option',{value:p.id},p.nombre||'Usuario')))}
+ if(type.startsWith('relation-')){control.append(el('option',{value:''},'Sin asignar'));(type==='relation-cliente'?state.clientes:state.vehiculos).forEach(x=>control.append(el('option',{value:x.id},type==='relation-cliente'?x.nombre:x.marca+' '+x.modelo)))}
+ control.value=item?.[key]??(key==='provincia'?'Santa Fe':key==='moneda'?'USD':type==='date'&&!isClient?new Date().toISOString().slice(0,10):'');
+ if(type==='number'){control.min='0';control.step=key==='anio'?'1':'any'}
+ wrap.append(control);form.append(wrap);
+});
+const actions=el('div',{class:'form-actions'}),cancel=el('button',{type:'button',class:'btn secondary'},'Cancelar'),submit=el('button',{type:'submit',class:'btn'},'Guardar cliente');
+if(!isClient)submit.textContent='Guardar';
+cancel.onclick=()=>document.getElementById('modal').close();actions.append(cancel,submit);form.append(actions);
+form.onsubmit=async e=>{e.preventDefault();const data={};new FormData(form).forEach((v,k)=>data[k]=String(v).trim());const button=form.querySelector('[type=submit]');button.disabled=true;try{await saveRecord(section,data,editing);document.getElementById('modal').close()}catch(err){alert(safeError(err))}finally{button.disabled=false}};
+document.getElementById('modal').showModal();
+}
 function exportData(){const blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=el('a',{href:url,download:'costichcrm-respaldo.json'});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000)}
 document.getElementById('today').textContent=new Intl.DateTimeFormat('es-AR',{weekday:'long',day:'numeric',month:'long'}).format(new Date());document.getElementById('quickClient').onclick=()=>{section='clientes';render();openForm()};document.getElementById('quickVehicle').onclick=()=>{section='vehiculos';render();openForm()};document.getElementById('globalSearch').oninput=e=>{if(section==='dashboard'){section='clientes';render()}filter=e.target.value;const input=document.querySelector('.toolbar input');if(input){input.value=filter;input.dispatchEvent(new Event('input'))}};render();
 </script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.86.0/dist/umd/supabase.min.js"></script>
@@ -58,7 +94,7 @@ const authOverlay=document.getElementById('authOverlay');
 let signedInUser=null;let signedInRole='vendedor';
 let busy=false;
 const linkedTables=['clientes','vehiculos','ventas','tareas'];
-const remoteFieldMap={clientes:['nombre','telefono','interes','estado','nota'],vehiculos:['marca','modelo','anio','patente','costo','precio','estado'],ventas:['fecha','importe','costo','estado'],tareas:['detalle','fecha','estado']};
+const remoteFieldMap={clientes:['nombre','dni_cuit','email','telefono','whatsapp','localidad','provincia','fecha_nacimiento','vendedor_asignado','origen','interes','presupuesto','moneda','forma_pago','nota','estado'],vehiculos:['marca','modelo','anio','patente','costo','precio','estado'],ventas:['fecha','importe','costo','estado'],tareas:['detalle','fecha','estado']};
 const visibleRef={clientes:{},vehiculos:{},ventas:{},tareas:{}};
 function safeError(error){console.error('CostichCRM:',error);return error?.message||'Ocurrió un error. Intentá nuevamente.'}
 function authMessage(s){document.getElementById('authError').textContent=s}
@@ -83,7 +119,7 @@ async function initSession(){
   const {data:profile,error:profileError}=await db.from('profiles').select('rol,nombre').eq('id',session.user.id).maybeSingle();
   if(profileError)throw profileError;
   if(!profile){await db.auth.signOut();authOverlay.hidden=false;authMessage('Tu cuenta todavía no fue habilitada por el administrador.');return}
-  signedInUser=session.user;signedInRole=profile.rol;await loadRemote();authOverlay.hidden=true;
+  signedInUser=session.user;signedInRole=profile.rol;const team=await db.from('profiles').select('id,nombre');window.teamProfiles=team.data||[];await loadRemote();authOverlay.hidden=true;
 }
 document.getElementById('authForm').addEventListener('submit',async e=>{
  e.preventDefault();if(busy)return;busy=true;authMessage('');
@@ -98,7 +134,7 @@ logoutButton.onclick=async()=>{await db.auth.signOut();signedInUser=null;for(con
 async function saveRecord(t,data,editingId){
   if(!signedInUser)throw Error('No hay sesión iniciada.');
   const payload={};for(const key of remoteFieldMap[t])if(data[key]!==undefined)payload[key]=data[key]===''&&['costo','precio','importe','anio'].includes(key)?null:data[key];
-  for(const key of ['costo','precio','importe'])if(payload[key]===null)payload[key]=0;
+  for(const key of ['costo','precio','importe'])if(payload[key]===null)payload[key]=0;if(t==='clientes'){if(payload.presupuesto===null)payload.presupuesto=null;if(payload.vendedor_asignado==='')payload.vendedor_asignado=null;if(payload.fecha_nacimiento==='')payload.fecha_nacimiento=null;if(payload.origen==='')payload.origen=null;}
   if(t==='ventas'){payload.cliente_id=looksLikeUuid(data.cliente)?data.cliente:null;payload.vehiculo_id=looksLikeUuid(data.vehiculo)?data.vehiculo:null;}
   if(t==='tareas')payload.cliente_id=looksLikeUuid(data.cliente)?data.cliente:null;
   if(!editingId)payload.created_by=signedInUser.id;
