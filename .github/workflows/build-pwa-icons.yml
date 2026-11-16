@@ -1,0 +1,37 @@
+name: Build iPhone PWA icons
+on:
+  push:
+    paths:
+      - 'icons/costich-icon.svg'
+      - '.github/workflows/build-pwa-icons.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install pillow
+      - name: Generate PNG icons from Costich artwork
+        run: |
+          python - <<'PY'
+          import re,base64,io
+          from PIL import Image
+          from pathlib import Path
+          source=Path('icons/costich-icon.svg').read_text()
+          match=re.search(r'data:image/jpeg;base64,([^"\s]+)',source)
+          if not match: raise SystemExit('Missing embedded artwork')
+          image=Image.open(io.BytesIO(base64.b64decode(match.group(1)))).convert('RGB')
+          for size in (180,192,512):
+              image.resize((size,size),Image.Resampling.LANCZOS).save(f'icons/costich-{size}.png',optimize=True)
+          PY
+      - name: Publish PNG icons
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add icons/costich-180.png icons/costich-192.png icons/costich-512.png
+          if ! git diff --cached --quiet; then git commit -m "Generate compatible iOS and Android PWA PNG icons"; git push; fi
