@@ -1,0 +1,19 @@
+{
+  "id": "/",
+  "name": "CostichCRM",
+  "short_name": "CostichCRM",
+  "description": "Gestión de vehículos, ventas y clientes de Costich Automotores",
+  "start_url": "/?source=pwa",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0c1017",
+  "theme_color": "#0c1017",
+  "icons": [
+    {
+      "src": "/icons/costich-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
