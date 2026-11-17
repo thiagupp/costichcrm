@@ -332,6 +332,18 @@ d.fields.forEach(([key,label,type,options])=>{
  if(type==='number'){control.min='0';control.step=key==='anio'?'1':'any'}if(isSale&&['cliente','vehiculo','importe'].includes(key))control.required=true;
  wrap.append(control);form.append(wrap);
 });
+if(isSale){
+ const clientSelect=form.elements.cliente;
+ const newOption=el('option',{value:'__new_client__'},'＋ Nuevo cliente (escribir nombre)');
+ clientSelect.append(newOption);
+ const nameWrap=el('label',{class:'field-cliente_nuevo'},'Nombre y apellido del nuevo cliente *');
+ const nameInput=el('input',{type:'text',name:'cliente_nuevo',placeholder:'Ej.: Juan Pérez',autocomplete:'name',maxlength:'160'});
+ nameWrap.append(nameInput);
+ clientSelect.closest('label').after(nameWrap);
+ const updateClientMode=()=>{const isNew=clientSelect.value==='__new_client__';nameWrap.hidden=!isNew;nameInput.required=isNew;clientSelect.required=!isNew;if(!isNew)nameInput.value=''};
+ clientSelect.addEventListener('change',updateClientMode);
+ updateClientMode();
+}
 if(isVehicle){
  const box=el('div',{class:'stock-replacement'}),title=el('strong',{},'🛡️ Política de protección del capital'),result=el('div',{},'Completá el costo de reposición y los gastos administrativos para calcular el mínimo.');box.style.gridColumn='1/-1';box.append(title,result);form.append(box);
  const updateMinimum=()=>{const r=form.elements.costo_reposicion.value,p=form.elements.precio.value;if(r===''){result.textContent='⚠ Falta referencia de reposición. No se puede aprobar una oferta todavía.';return}const min=Number(r);result.textContent='Precio mínimo de venta: '+stockMoney(min,'ARS')+(p!==''?(Number(p)<min?' · ⚠ Precio publicado debajo del mínimo.':' · ✓ Precio publicado cubre el mínimo.'):'')+' · Gastos administrativos: cálculo manual.'};['costo_reposicion','precio'].forEach(k=>form.elements[k].addEventListener('input',updateMinimum));updateMinimum();
@@ -348,8 +360,18 @@ if(isVehicle){
 const actions=el('div',{class:'form-actions'}),cancel=el('button',{type:'button',class:'btn secondary'},'Cancelar'),submit=el('button',{type:'submit',class:'btn'},'💾 Guardar cliente');
 if(!isClient)submit.textContent=isSale?'💰 Confirmar venta':isVehicle?'💾 Guardar vehículo':'💾 Guardar';
 cancel.onclick=()=>document.getElementById('modal').close();actions.append(cancel,submit);form.append(actions);
-if(isSale){const info=el('div',{class:'sale-profit'},'Ganancia bruta estimada');const value=el('strong',{},'US$ 0');info.append(value);form.append(info);const updateProfit=()=>{const amount=Number(form.elements.importe.value||0),cost=Number(form.elements.costo.value||0),currency=form.elements.moneda.value;value.textContent=(currency==='USD'?'US$ ':'$ ')+new Intl.NumberFormat('es-AR',{maximumFractionDigits:2}).format(amount-cost)};['importe','costo','moneda'].forEach(k=>form.elements[k].addEventListener('input',updateProfit));form.elements.vehiculo.addEventListener('change',()=>{const vehicle=state.vehiculos.find(x=>x.id===form.elements.vehiculo.value);if(vehicle){form.elements.costo.value=vehicle.costo||0;updateProfit()}});updateProfit();form.append(actions)}form.onsubmit=async e=>{e.preventDefault();const data={};new FormData(form).forEach((v,k)=>data[k]=String(v).trim());if(isSale){data.estado='Concretada';if(!data.cliente||!data.vehiculo){alert('Seleccioná un cliente y un vehículo.');return}if(Number(data.senia||0)>Number(data.importe||0)){alert('La seña no puede superar el precio final.');return}}const button=form.querySelector('[type=submit]');button.disabled=true;try{
+if(isSale){const info=el('div',{class:'sale-profit'},'Ganancia bruta estimada');const value=el('strong',{},'US$ 0');info.append(value);form.append(info);const updateProfit=()=>{const amount=Number(form.elements.importe.value||0),cost=Number(form.elements.costo.value||0),currency=form.elements.moneda.value;value.textContent=(currency==='USD'?'US$ ':'$ ')+new Intl.NumberFormat('es-AR',{maximumFractionDigits:2}).format(amount-cost)};['importe','costo','moneda'].forEach(k=>form.elements[k].addEventListener('input',updateProfit));form.elements.vehiculo.addEventListener('change',()=>{const vehicle=state.vehiculos.find(x=>x.id===form.elements.vehiculo.value);if(vehicle){form.elements.costo.value=vehicle.costo||0;updateProfit()}});updateProfit();form.append(actions)}form.onsubmit=async e=>{e.preventDefault();const data={};new FormData(form).forEach((v,k)=>data[k]=String(v).trim());if(isSale){data.estado='Concretada';if((!data.cliente||data.cliente==='__new_client__'&&!data.cliente_nuevo)||!data.vehiculo){alert('Seleccioná un cliente o escribí el nombre del nuevo cliente, y elegí un vehículo.');return}if(Number(data.senia||0)>Number(data.importe||0)){alert('La seña no puede superar el precio final.');return}}const button=form.querySelector('[type=submit]');button.disabled=true;try{
  if(isVehicle){const file=form.querySelector('[name=photo_file]')?.files?.[0];if(file){if(!['image/jpeg','image/png','image/webp'].includes(file.type))throw Error('Elegí una imagen JPG, PNG o WebP.');if(file.size>5242880)throw Error('La imagen debe pesar menos de 5 MB.');data.foto_url=await uploadVehiclePhoto(file);}}
+ if(isSale){
+  if(data.cliente==='__new_client__'){
+   const name=(data.cliente_nuevo||'').replace(/\\s+/g,' ').trim();
+   if(!name)throw Error('Ingresá el nombre del cliente.');
+   const {data:created,error:createError}=await db.from('clientes').insert({nombre:name,created_by:signedInUser.id}).select('id').single();
+   if(createError)throw Error('No se pudo registrar el cliente: '+createError.message);
+   data.cliente=created.id;
+  }
+  delete data.cliente_nuevo;
+ }
  await saveRecord(section,data,editing);document.getElementById('modal').close()
  }catch(err){alert(safeError(err))}finally{button.disabled=false}};
 document.getElementById('modal').showModal();
