@@ -134,6 +134,12 @@ table{color:#e3e3e6}th,td{border-bottom-color:#303035!important}tbody tr:hover{b
 .history-day li{padding:4px 0;overflow-wrap:anywhere}
 .history-note{color:#b7b7bf;font-size:13px}
 </style>
+<style id="sales-period-style">
+.sales-period{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.sales-period label,.sales-period-caption{font-size:13px;color:#b7b7bf}
+.sales-period input{color-scheme:dark;max-width:100%}
+.sales-period .btn:disabled{opacity:.4;cursor:default}
+</style>
 </head><body>
 <aside><div class="brand-lockup"><img src="assets/costich-logo-original.webp" alt="Costich Automotores"><small>CRM · GESTIÓN COMERCIAL</small></div><nav id="nav"></nav><div class="notice">Gestión comercial · Costich Automotores</div></aside>
 <main><header><div id="topbar"><input id="globalSearch" placeholder="⌕  Buscar..." aria-label="Buscar"/><span id="today"></span><span style="flex:1"></span><button class="btn secondary quick" id="quickClient">👤 Cliente</button><button class="btn secondary quick" id="quickVehicle">🚗 Vehículo</button><button class="btn" id="add">＋ Nueva venta</button><span class="avatar">T</span></div><div style="display:none"><h2 id="title">Dashboard</h2><p id="subtitle"></p></div></header><section id="content"></section></main>
@@ -317,9 +323,51 @@ function pipelineListing(root){
 async function movePipelineLead(id,stage){const lead=state.leads.find(x=>x.id===id);if(!lead||lead.etapa===stage)return;pipelineBusy=true;try{await saveRecord('leads',{etapa:stage},id)}catch(err){alert('No se pudo mover el lead: '+safeError(err))}finally{pipelineBusy=false}}
 let salesMonth='';
 function salesListing(root){
- const sales=state.ventas||[],active=sales.filter(v=>v.estado==='Concretada'||v.estado==='Entregada');const heading=el('div',{class:'sales-heading'}),title=el('div');title.append(el('h2',{},'Ventas'),el('p',{},'Al confirmar una venta, el vehículo pasa automáticamente a vendido.'));const actions=el('div',{class:'sales-actions'}),exp=el('button',{class:'btn secondary'},'⇩ Exportar'),add=el('button',{class:'btn'},'💰 Nueva venta');exp.onclick=()=>exportSalesCsv();add.onclick=()=>{section='ventas';openForm()};actions.append(exp,add);heading.append(title,actions);root.append(heading);
- const filter=el('select',{class:'sales-month','aria-label':'Filtrar ventas por mes'});filter.append(el('option',{value:''},'Todos los meses'));const months=[...new Set(sales.map(v=>String(v.fecha||'').slice(0,7)).filter(x=>/^\d{4}-\d{2}$/.test(x)))].sort().reverse();months.forEach(m=>{const d=new Date(m+'-01T12:00:00');filter.append(el('option',{value:m},d.toLocaleDateString('es-AR',{month:'long',year:'numeric'})))});filter.value=salesMonth;filter.onchange=()=>{salesMonth=filter.value;update()};fxStatus(root);const metrics=el('div',{class:'sales-metrics'}),wrap=el('div',{class:'sales-table-wrap'});root.append(metrics,filter,wrap);
- function update(){const list=sales.filter(v=>!salesMonth||String(v.fecha||'').startsWith(salesMonth)),confirmed=list.filter(v=>v.estado==='Concretada'||v.estado==='Entregada'),usd=confirmed.filter(v=>(v.moneda||'USD')==='USD'),ars=confirmed.filter(v=>v.moneda==='ARS');metrics.replaceChildren();
+ const sales=state.ventas||[];const heading=el('div',{class:'sales-heading'}),title=el('div');title.append(el('h2',{},'Ventas'),el('p',{},'Al confirmar una venta, el vehículo pasa automáticamente a vendido.'));const actions=el('div',{class:'sales-actions'}),exp=el('button',{class:'btn secondary'},'⇩ Exportar'),add=el('button',{class:'btn'},'💰 Nueva venta');exp.onclick=()=>exportSalesCsv();add.onclick=()=>{section='ventas';openForm()};actions.append(exp,add);heading.append(title,actions);root.append(heading);
+ const controls=el('div',{class:'sales-period','aria-label':'Período de ventas',role:'group'});
+ const all=el('button',{type:'button',class:'btn'},'Todos los meses');
+ const previous=el('button',{type:'button',class:'btn secondary','aria-label':'Mes anterior'},'‹');
+ const month=el('input',{id:'salesPeriodMonth',type:'month',min:'0001-01',max:'9999-12',
+  pattern:'[0-9]{4}-(0[1-9]|1[0-2])',placeholder:'AAAA-MM'});
+ const next=el('button',{type:'button',class:'btn secondary','aria-label':'Mes siguiente'},'›');
+ const caption=el('p',{class:'sales-period-caption','aria-live':'polite'});
+ const metrics=el('div',{class:'sales-metrics'}),wrap=el('div',{class:'sales-table-wrap'});
+ controls.append(all,previous,el('label',{for:'salesPeriodMonth'},'Elegí un mes'),month,next);
+ root.append(controls,caption);
+ fxStatus(root);
+ root.append(metrics,wrap);
+
+ const currentMonth=argentinaMonth();
+ const monthLabel=new Intl.DateTimeFormat('es-AR',{month:'long',year:'numeric'});
+ function setMonth(value){
+  salesMonth=value;
+  update();
+ }
+ function shiftMonth(offset){
+  const [year,number]=(salesMonth||currentMonth).split('-').map(Number);
+  const index=year*12+number-1+offset;
+  setMonth(String(Math.floor(index/12)).padStart(4,'0')+'-'+String(index%12+1).padStart(2,'0'));
+ }
+ all.onclick=()=>setMonth('');
+ previous.onclick=()=>shiftMonth(-1);
+ next.onclick=()=>shiftMonth(1);
+ month.onchange=()=>{
+  if(!month.value||(/^\d{4}-(0[1-9]|1[0-2])$/.test(month.value)&&month.value>='0001-01')){
+   setMonth(month.value);
+  }else month.value=salesMonth;
+ };
+
+ function update(){
+ const list=sales.filter(v=>!salesMonth||String(v.fecha||'').startsWith(salesMonth+'-'));
+ const confirmed=list.filter(v=>v.estado==='Concretada'||v.estado==='Entregada');
+ const period=salesMonth?monthLabel.format(new Date(salesMonth+'-01T12:00:00')):'Todos los meses';
+ month.value=salesMonth;
+ previous.disabled=(salesMonth||currentMonth)==='0001-01';
+ next.disabled=(salesMonth||currentMonth)==='9999-12';
+ all.className='btn'+(salesMonth?' secondary':'');
+ all.setAttribute('aria-pressed',String(!salesMonth));
+ caption.textContent=period+' · '+list.length+(list.length===1?' venta registrada':' ventas registradas');
+ metrics.replaceChildren();
  const metric=(label,value,symbol)=>{const card=el('div',{class:'sales-metric'}),top=el('div',{class:'sales-metric-top'});top.append(el('span',{},label),el('span',{class:'sales-metric-icon'},symbol));card.append(top,el('strong',{},value));if(label==='FACTURACIÓN'||label==='GANANCIA BRUTA'){clickableCurrencyCard(card,()=>{billingCurrency=billingCurrency==='ARS'?'USD':'ARS';render()});card.append(el('small',{},'⇄ Clic para ver en '+(billingCurrency==='ARS'?'USD':'ARS')))}metrics.append(card)};
  metric('OPERACIONES',String(confirmed.length),'＄');const revenue=totalConverted(confirmed,'importe',billingCurrency),cost=totalConverted(confirmed,'costo',billingCurrency);metric('FACTURACIÓN',revenue===null?'Cotización no disponible':stockMoney(revenue,billingCurrency),'＄');metric('GANANCIA BRUTA',revenue===null||cost===null?'Cotización no disponible':stockMoney(revenue-cost,billingCurrency),'＄');
  wrap.replaceChildren();const table=el('table',{class:'sales-table'}),thead=el('thead'),tr=el('tr');['FECHA','CLIENTE','VEHÍCULO','PAGO','PRECIO','COSTO','GANANCIA','ESTADO','ACCIONES'].forEach(t=>tr.append(el('th',{},t)));thead.append(tr);table.append(thead);const body=el('tbody');table.append(body);
@@ -334,10 +382,13 @@ function salesListing(root){
 }
 function exportSalesCsv(){const fields=['fecha','cliente','vehiculo','forma_pago','importe','costo','moneda','estado'];const csv=[fields.join(';'),...state.ventas.map(v=>fields.map(k=>{let val=v[k]??'';if(k==='cliente')val=state.clientes.find(c=>c.id===v.cliente)?.nombre||'';if(k==='vehiculo'){const x=state.vehiculos.find(x=>x.id===v.vehiculo);val=x?x.marca+' '+x.modelo:''}return '"'+String(val).replace(/"/g,'""')+'"'}).join(';'))].join('\r\n');const blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=el('a',{href:url,download:'costichcrm-ventas.csv'});a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
 let historyMonth='';
-function calendarListing(root){
- const currentMonth=new Intl.DateTimeFormat('sv-SE',{
+function argentinaMonth(){
+ return new Intl.DateTimeFormat('sv-SE',{
   timeZone:'America/Argentina/Buenos_Aires',year:'numeric',month:'2-digit'
  }).format(new Date());
+}
+function calendarListing(root){
+ const currentMonth=argentinaMonth();
  const panel=el('div',{class:'panel monthly-history'});
  const heading=el('div',{class:'history-heading'});
  const nav=el('div',{class:'history-nav'});
