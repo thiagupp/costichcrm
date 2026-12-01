@@ -119,6 +119,21 @@ table{color:#e3e3e6}th,td{border-bottom-color:#303035!important}tbody tr:hover{b
 </style><style id="costich-search-style">#topbar{position:relative}#globalSearchResults{position:absolute;top:calc(100% - 8px);left:0;width:min(480px,90vw);max-height:460px;overflow-y:auto;z-index:80;background:#161618;border:1px solid #414146;border-radius:14px;padding:9px;box-shadow:0 18px 50px #000b}#globalSearchResults[hidden]{display:none}.global-results-title{color:#e04a55;font-size:11px;font-weight:750;letter-spacing:1px;text-transform:uppercase;padding:12px 11px 5px}.global-result{display:block;width:100%;text-align:left;color:#e9e9eb;background:transparent;border:0;border-radius:8px;padding:10px 11px;font-size:13px}.global-result:hover{background:#302024}.global-results-empty{padding:18px;color:#a7a7ac;font-size:13px}</style><style id="ceo-style">
 .ceo-head{display:flex;align-items:end;justify-content:space-between;gap:20px;flex-wrap:wrap;margin:0 0 22px}.ceo-head h2{font-size:29px;margin:4px 0 7px;letter-spacing:-1px}.ceo-head p{color:#9c9ca4;margin:0}.ceo-eyebrow{color:#e24b58;font-size:10px;font-weight:800;letter-spacing:2px}.ceo-controls{display:flex;gap:9px}.ceo-controls select{padding:10px 15px;border-radius:9px}.ceo-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:15px;margin-bottom:18px}.ceo-kpi,.ceo-panel{background:linear-gradient(145deg,#1d1d20,#111113);border:1px solid #323237;border-radius:15px;padding:22px}.ceo-kpi{display:flex;flex-direction:column;gap:12px}.ceo-kpi-label{color:#b7b7bf;font-size:13px}.ceo-kpi strong{font-size:clamp(22px,2vw,32px);color:#f4f4f6;letter-spacing:-.7px}.ceo-kpi small,.ceo-footnote{color:#898991;font-size:11px;line-height:1.5}.ceo-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.ceo-panel h3{margin:0 0 22px;color:#ededf0;font-size:16px}.ceo-funnel-row{margin:0 0 16px}.ceo-funnel-line,.ceo-data-line{display:flex;justify-content:space-between;gap:12px;color:#bdbdc4;font-size:13px}.ceo-funnel-line strong,.ceo-data-line strong{color:#f1f1f3}.ceo-progress{background:#303034;height:7px;border-radius:8px;margin-top:8px;overflow:hidden}.ceo-progress>div{background:linear-gradient(90deg,#96202c,#e44551);height:100%;border-radius:8px}.ceo-data-line{padding:13px 0;border-bottom:1px solid #2b2b30}.ceo-activity{padding:12px 0;border-bottom:1px solid #303034;display:flex;justify-content:space-between;gap:12px;font-size:12px;color:#bfbfc6}.ceo-activity strong{color:#eee}.ceo-disclaimer{font-size:11px;color:#8e8e97;margin-top:16px;line-height:1.6}.ceo-empty{padding:38px;border:1px solid #473038;border-radius:12px;color:#e3a5a9}@media(max-width:1050px){.ceo-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:650px){.ceo-kpis,.ceo-grid{grid-template-columns:1fr}.ceo-head h2{font-size:24px}}
 </style><style id="costich-upload-style">.vehicle-modal .field-photo-upload{grid-column:1/-1;display:flex;flex-direction:column;gap:9px;border:1px dashed #a53942;padding:18px;border-radius:12px;background:#181114}.vehicle-modal .field-photo-upload input{width:100%;height:auto!important;padding:10px!important;cursor:pointer}.vehicle-modal .field-photo-upload small{font-size:12px;color:#a7a7ae}.vehicle-photo-preview{max-height:190px;max-width:100%;object-fit:contain;align-self:flex-start;border-radius:9px}.vehicle-photo-preview[hidden]{display:none!important}</style><style id="stock-age-colors">.stock-card-footer .stock-age-green{color:#42d58a;font-weight:700}.stock-card-footer .stock-age-yellow{color:#f5c84b;font-weight:700}.stock-card-footer .stock-age-red{color:#ff5263;font-weight:700}.stock-card-footer .stock-age-unknown{color:#92959b}</style><style id="stock-brand-chart-style">.stock-brand-chart{display:flex;flex-direction:column;gap:22px;align-items:center;padding:12px 0 6px}.stock-brand-donut{width:min(210px,75%);aspect-ratio:1;border-radius:50%;display:grid;place-items:center;flex:none}.stock-brand-center{background:#17191b;width:56%;height:56%;border-radius:50%;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:2px}.stock-brand-center strong{font-size:30px;color:#f3f3f4}.stock-brand-center small{font-size:11px;color:#aaa}.stock-brand-legend{width:100%;display:flex;flex-direction:column;gap:8px}.stock-brand-legend-row{display:flex;align-items:center;gap:9px;font-size:13px;color:#d4d4d8;padding:8px 0;border-bottom:1px solid #2c2c30}.stock-brand-dot{width:10px;height:10px;border-radius:3px;flex:none}.stock-brand-name{flex:1;min-width:0;overflow-wrap:anywhere}.stock-brand-legend-row strong{font-size:12px;white-space:nowrap;color:#e5e5e8}</style><style>.stock-replacement{margin:10px 0;padding:10px 12px;background:rgba(120,130,150,.10);border:1px solid rgba(130,140,150,.25);border-radius:9px;display:grid;gap:4px;font-size:12px}.stock-replacement small{opacity:.75;line-height:1.35}.stock-replacement a{color:#e15d6c;text-decoration:underline}</style>
+<style id="monthly-history-style">
+.monthly-history{margin-bottom:24px}
+.history-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
+.history-nav{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.history-nav label{font-size:13px;color:#b7b7bf}
+.history-totals{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px;margin:16px 0 8px}
+.history-totals dl{margin:0;padding:14px;border:1px solid #323237;border-radius:12px}
+.history-totals dt{margin-top:8px;color:#b7b7bf;font-size:13px}
+.history-totals dd{margin:3px 0;font-size:20px;font-weight:700;overflow-wrap:anywhere}
+.history-day{padding:10px 0;border-top:1px solid #323237}
+.history-day h4{margin:0 0 8px}
+.history-day ul{margin:0;padding-left:20px}
+.history-day li{padding:4px 0;overflow-wrap:anywhere}
+.history-note{color:#b7b7bf;font-size:13px}
+</style>
 </head><body>
 <aside><div class="brand-lockup"><img src="assets/costich-logo-original.webp" alt="Costich Automotores"><small>CRM · GESTIÓN COMERCIAL</small></div><nav id="nav"></nav><div class="notice">Gestión comercial · Costich Automotores</div></aside>
 <main><header><div id="topbar"><input id="globalSearch" placeholder="⌕  Buscar..." aria-label="Buscar"/><span id="today"></span><span style="flex:1"></span><button class="btn secondary quick" id="quickClient">👤 Cliente</button><button class="btn secondary quick" id="quickVehicle">🚗 Vehículo</button><button class="btn" id="add">＋ Nueva venta</button><span class="avatar">T</span></div><div style="display:none"><h2 id="title">Dashboard</h2><p id="subtitle"></p></div></header><section id="content"></section></main>
@@ -145,7 +160,7 @@ function clickableCurrencyCard(card,change){card.setAttribute('role','button');c
 function fxStatus(root){const note=el('small',{},fxQuote?'Cotización oficial venta: 1 USD = '+stockMoney(fxQuote.rate,'ARS')+' · DolarAPI':'Consultando cotización oficial de DolarAPI...');root.append(note);loadFx().then(q=>{if(document.body.contains(note)){note.textContent='Cotización oficial venta: 1 USD = '+stockMoney(q.rate,'ARS')+' · DolarAPI';if(!fxQuote||Date.now()-q.fetched<1000)render()}}).catch(()=>{if(document.body.contains(note))note.textContent='⚠ No disponible la cotización actual; conversión temporalmente limitada.'})}
 function billingSwitch(root,selected,onSelect){const bar=el('div',{class:'toolbar'}),label=el('strong',{},'Ver facturación en:'),note=el('small',{},'Cotización oficial vendedora · DolarAPI · actualización automática cada 5 min');bar.append(label);for(const currency of ['ARS','USD']){const b=el('button',{type:'button',class:'btn '+(selected===currency?'':'secondary')},currency);b.onclick=()=>onSelect(currency);bar.append(b)}bar.append(note);root.append(bar);const status=el('small',{},'Consultando cotización...');root.append(status);if(fxQuote){status.textContent='1 USD = '+stockMoney(fxQuote.rate,'ARS')+' · Fuente: DolarAPI (oficial venta)'+(fxQuote.updated?' · '+fxQuote.updated:'')}else loadFx().then(()=>{if(document.body.contains(root))render()}).catch(()=>{if(document.body.contains(status))status.textContent='⚠ Sin conexión con cotización: se muestran solo importes en su moneda original.'});return status}
 function money(n){return new Intl.NumberFormat('es-AR',{style:'currency',currency:'ARS',maximumFractionDigits:0}).format(Number(n)||0)}
-function render(){if(typeof globalSearch!=='undefined'){globalSearch.placeholder=(section==='dashboard'||section==='ceo')?'⌕  Buscar en todo CostichCRM...':'⌕  Buscar en esta sección...'}const nav=document.getElementById('nav');nav.replaceChildren();const groups=[['GENERAL',[['dashboard','📊 Dashboard'],['ceo','🎯 Cockpit CEO']]],['COMERCIAL',[['clientes','👥 Clientes'],['leads','🎯 Leads'],['pipeline','📈 Pipeline comercial'],['vehiculos','🚗 Stock de vehículos'],['cotizaciones','📝 Cotizaciones'],['ventas','💰 Ventas'],['consignaciones','🤝 Consignaciones'],['expedientes','📁 Expedientes']]],['ADMINISTRACIÓN',[['finanzas','🏦 Finanzas'],['gastos','💸 Gastos'],['comisiones','💵 Comisiones']]],['AGENDA',[['tareas','📅 Calendario y seguimientos']]]];groups.forEach(([label,items])=>{nav.append(el('div',{class:'nav-group'},label));items.forEach(([id,title])=>{const b=el('button',{class:'nav'+(id===section?' active':'')},title);b.onclick=()=>{if(!sections.includes(id)){alert('Módulo '+title.trim()+' próximamente disponible.');return}section=id;filter='';globalSearch.value='';globalResults.hidden=true;render()};nav.append(b)})});document.getElementById('title').textContent=section==='dashboard'?'Dashboard':section==='ceo'?'Cockpit CEO':(section==='leads'?'Leads':section==='pipeline'?'Pipeline comercial':definitions[section].title);document.getElementById('add').textContent=(section==='dashboard'||section==='ceo')?'💰 Nueva venta':(section==='leads'||section==='pipeline')?'🎯 Nuevo lead':'+ Nuevo';document.getElementById('add').onclick=(section==='dashboard'||section==='ceo')?()=>{section='ventas';render();openForm()}:(section==='leads'||section==='pipeline')?()=>openLeadForm():()=>openForm();const root=document.getElementById('content');root.replaceChildren();if(section==='dashboard')dashboard(root);else if(section==='ceo')cockpitCEO(root);else if(section==='vehiculos')stockListing(root);else if(section==='leads')leadsListing(root);else if(section==='pipeline')pipelineListing(root);else if(section==='ventas')salesListing(root);else listing(root)}
+function render(){if(typeof globalSearch!=='undefined'){globalSearch.placeholder=(section==='dashboard'||section==='ceo')?'⌕  Buscar en todo CostichCRM...':'⌕  Buscar en esta sección...'}const nav=document.getElementById('nav');nav.replaceChildren();const groups=[['GENERAL',[['dashboard','📊 Dashboard'],['ceo','🎯 Cockpit CEO']]],['COMERCIAL',[['clientes','👥 Clientes'],['leads','🎯 Leads'],['pipeline','📈 Pipeline comercial'],['vehiculos','🚗 Stock de vehículos'],['cotizaciones','📝 Cotizaciones'],['ventas','💰 Ventas'],['consignaciones','🤝 Consignaciones'],['expedientes','📁 Expedientes']]],['ADMINISTRACIÓN',[['finanzas','🏦 Finanzas'],['gastos','💸 Gastos'],['comisiones','💵 Comisiones']]],['AGENDA',[['tareas','📅 Calendario y seguimientos']]]];groups.forEach(([label,items])=>{nav.append(el('div',{class:'nav-group'},label));items.forEach(([id,title])=>{const b=el('button',{class:'nav'+(id===section?' active':'')},title);b.onclick=()=>{if(!sections.includes(id)){alert('Módulo '+title.trim()+' próximamente disponible.');return}section=id;filter='';globalSearch.value='';globalResults.hidden=true;render()};nav.append(b)})});document.getElementById('title').textContent=section==='dashboard'?'Dashboard':section==='ceo'?'Cockpit CEO':(section==='leads'?'Leads':section==='pipeline'?'Pipeline comercial':definitions[section].title);document.getElementById('add').textContent=(section==='dashboard'||section==='ceo')?'💰 Nueva venta':(section==='leads'||section==='pipeline')?'🎯 Nuevo lead':'+ Nuevo';document.getElementById('add').onclick=(section==='dashboard'||section==='ceo')?()=>{section='ventas';render();openForm()}:(section==='leads'||section==='pipeline')?()=>openLeadForm():()=>openForm();const root=document.getElementById('content');root.replaceChildren();if(section==='dashboard')dashboard(root);else if(section==='ceo')cockpitCEO(root);else if(section==='vehiculos')stockListing(root);else if(section==='leads')leadsListing(root);else if(section==='pipeline')pipelineListing(root);else if(section==='ventas')salesListing(root);else if(section==='tareas')calendarListing(root);else listing(root)}
 
 let ceoPeriod='month',ceoCurrency='USD';
 function cockpitCEO(root){
@@ -318,6 +333,94 @@ function salesListing(root){
  }update()
 }
 function exportSalesCsv(){const fields=['fecha','cliente','vehiculo','forma_pago','importe','costo','moneda','estado'];const csv=[fields.join(';'),...state.ventas.map(v=>fields.map(k=>{let val=v[k]??'';if(k==='cliente')val=state.clientes.find(c=>c.id===v.cliente)?.nombre||'';if(k==='vehiculo'){const x=state.vehiculos.find(x=>x.id===v.vehiculo);val=x?x.marca+' '+x.modelo:''}return '"'+String(val).replace(/"/g,'""')+'"'}).join(';'))].join('\r\n');const blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=el('a',{href:url,download:'costichcrm-ventas.csv'});a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
+let historyMonth='';
+function calendarListing(root){
+ const currentMonth=new Intl.DateTimeFormat('sv-SE',{
+  timeZone:'America/Argentina/Buenos_Aires',year:'numeric',month:'2-digit'
+ }).format(new Date());
+ const panel=el('div',{class:'panel monthly-history'});
+ const heading=el('div',{class:'history-heading'});
+ const nav=el('div',{class:'history-nav'});
+ const month=el('input',{id:'historyMonth',type:'month',min:'0001-01',max:'9999-12',pattern:'[0-9]{4}-(0[1-9]|1[0-2])',placeholder:'AAAA-MM'});
+ const previous=el('button',{type:'button',class:'btn secondary','aria-label':'Mes anterior'},'‹');
+ const next=el('button',{type:'button',class:'btn secondary','aria-label':'Mes siguiente'},'›');
+ const today=el('button',{type:'button',class:'btn secondary'},'Mes actual');
+ nav.append(previous,el('label',{for:'historyMonth'},'Mes'),month,next,today);
+ heading.append(el('h2',{},'Historial mensual'),nav);
+ const details=el('div',{'aria-live':'polite'});
+ panel.append(heading,details);
+ root.append(panel,el('h3',{},'Seguimientos'));
+ listing(root);
+
+ const clients=new Map(state.clientes.map(client=>[client.id,client.nombre]));
+ const vehicles=new Map(state.vehiculos.map(vehicle=>[vehicle.id,vehicle]));
+ const vehicleName=vehicle=>vehicle?[vehicle.marca,vehicle.modelo,vehicle.anio].filter(Boolean).join(' '):'Vehículo';
+ const confirmed=sale=>['Concretada','Entregada'].includes(sale.estado);
+ const moneyForHistory=(amount,currency)=>new Intl.NumberFormat('es-AR',{
+  style:'currency',currency,currencyDisplay:'code'
+ }).format(amount);
+
+ function update(value){
+  historyMonth=value;
+  month.value=value;
+  previous.disabled=value==='0001-01';
+  next.disabled=value==='9999-12';
+  const inMonth=date=>String(date||'').startsWith(value+'-');
+  const sales=state.ventas.filter(sale=>inMonth(sale.fecha));
+  const closed=sales.filter(confirmed);
+  const periods=new Map();
+  const addMovement=(date,label)=>{
+   if(!inMonth(date))return;
+   if(!periods.has(date))periods.set(date,[]);
+   periods.get(date).push(label);
+  };
+
+  const totals=el('div',{class:'history-totals'});
+  for(const currency of ['ARS','USD']){
+   const records=closed.filter(sale=>(sale.moneda||'USD')===currency);
+   const revenue=records.reduce((sum,sale)=>sum+Number(sale.importe||0),0);
+   const cost=records.reduce((sum,sale)=>sum+Number(sale.costo||0),0);
+   const card=el('dl');
+   card.append(el('dt',{},'Facturación en '+currency),el('dd',{},moneyForHistory(revenue,currency)),
+    el('dt',{},'Ganancia bruta en '+currency),el('dd',{},moneyForHistory(revenue-cost,currency)));
+   totals.append(card);
+  }
+  details.replaceChildren(totals,el('p',{class:'history-note'},closed.length+' ventas cerradas · Ganancia bruta = precio de venta menos costo del vehículo, antes de gastos y comisiones.'));
+
+  for(const sale of sales){
+   const currency=sale.moneda||'USD';
+   const profit=Number(sale.importe||0)-Number(sale.costo||0);
+   const amounts=confirmed(sale)?' · '+moneyForHistory(Number(sale.importe||0),currency)+' · Ganancia bruta '+moneyForHistory(profit,currency):'';
+   addMovement(sale.fecha,'Venta · '+vehicleName(vehicles.get(sale.vehiculo))+' · '+(clients.get(sale.cliente)||'Cliente')+' · '+(sale.estado||'Pendiente')+amounts);
+  }
+  for(const vehicle of state.vehiculos)addMovement(vehicle.fecha_ingreso,'Ingreso a stock · '+vehicleName(vehicle));
+  for(const task of state.tareas){
+   const client=clients.get(task.cliente);
+   addMovement(task.fecha,['Seguimiento',task.detalle,client,task.estado].filter(Boolean).join(' · '));
+  }
+
+  details.append(el('h3',{},'Movimientos del mes'));
+  for(const date of [...periods.keys()].sort().reverse()){
+   const day=el('div',{class:'history-day'});
+   const list=el('ul');
+   for(const movement of periods.get(date))list.append(el('li',{},movement));
+   day.append(el('h4',{},formatLeadDate(date)),list);
+   details.append(day);
+  }
+  if(!periods.size)details.append(el('p',{class:'history-note'},'No hay movimientos registrados para este mes.'));
+ }
+
+ function shiftMonth(offset){
+  const [year,number]=historyMonth.split('-').map(Number);
+  const index=year*12+number-1+offset;
+  update(String(Math.floor(index/12)).padStart(4,'0')+'-'+String(index%12+1).padStart(2,'0'));
+ }
+ previous.onclick=()=>shiftMonth(-1);
+ next.onclick=()=>shiftMonth(1);
+ today.onclick=()=>update(currentMonth);
+ month.onchange=()=>update(/^\d{4}-(0[1-9]|1[0-2])$/.test(month.value)&&month.value>='0001-01'?month.value:historyMonth);
+ update(historyMonth||currentMonth);
+}
 function listing(root){const d=definitions[section],panel=el('div',{class:'panel'}),bar=el('div',{class:'toolbar'}),search=el('input',{placeholder:'Buscar en '+d.title.toLowerCase(),'aria-label':'Buscar'});search.value=filter;search.oninput=()=>{filter=search.value;fillTable(table,d)};bar.append(search);const table=el('table');panel.append(bar,table);root.append(panel);fillTable(table,d)}
 function fillTable(table,d){table.replaceChildren();const thead=el('thead'),tr=el('tr');d.fields.slice(0,4).forEach(f=>tr.append(el('th',{},f[1])));tr.append(el('th',{},'Acciones'));thead.append(tr);table.append(thead);const tbody=el('tbody');const items=state[section].filter(item=>Object.values(item).some(v=>String(v).toLowerCase().includes(filter.toLowerCase())));items.forEach(item=>{const row=el('tr');d.fields.slice(0,4).forEach(([key,label,type])=>{let value=item[key]??'—';if(['precio','costo','importe'].includes(key))value=money(value);if(key==='cliente')value=state.clientes.find(x=>x.id===value)?.nombre||'Sin asignar';if(key==='vehiculo'){const v=state.vehiculos.find(x=>x.id===value);value=v?v.marca+' '+v.modelo:'Sin asignar'}const cell=el('td');if(key==='estado')cell.append(el('span',{class:'tag'},value));else cell.textContent=value;row.append(cell)});const action=el('td',{class:'actions'}),edit=el('button',{'aria-label':'Editar'},'Editar'),del=el('button',{'aria-label':'Eliminar'},'Eliminar');edit.onclick=()=>openForm(item);del.onclick=async()=>{if(signedInRole!=='admin'){alert('Solo un administrador puede eliminar registros');return}if(confirm('¿Eliminar este registro?')){try{await removeRecord(section,item.id)}catch(err){alert(safeError(err))}}};action.append(edit,del);row.append(action);tbody.append(row)});if(!items.length){const row=el('tr'),cell=el('td',{colspan:'5',class:'empty'},'No hay registros. Usá «+ Nuevo» para comenzar.');row.append(cell);tbody.append(row)}table.append(tbody)}
 function openForm(item=null){
@@ -457,11 +560,23 @@ const remoteFieldMap={clientes:['nombre','dni_cuit','email','telefono','whatsapp
 const visibleRef={clientes:{},vehiculos:{},ventas:{},tareas:{}};
 function safeError(error){console.error('CostichCRM:',error);return error?.message||'Ocurrió un error. Intentá nuevamente.'}
 function authMessage(s){document.getElementById('authError').textContent=s}
+async function loadTable(table){
+  const rows=[];
+  const pageSize=500;
+  while(true){
+    const {data,error}=await db.from(table).select('*')
+      .order('created_at',{ascending:false}).order('id',{ascending:false})
+      .range(rows.length,rows.length+pageSize-1);
+    if(error)throw error;
+    if(!data.length)return rows;
+    rows.push(...data);
+    if(data.length<pageSize)return rows;
+  }
+}
 async function loadRemote(){
-  const result=await Promise.all(linkedTables.map(t=>db.from(t).select('*').order('created_at',{ascending:false})));
-  const failed=result.find(x=>x.error);if(failed)throw failed.error;
+  const result=await Promise.all(linkedTables.map(loadTable));
   for(let i=0;i<linkedTables.length;i++){
-    const t=linkedTables[i]; const rows=result[i].data;
+    const t=linkedTables[i]; const rows=result[i];
     state[t]=rows.map(x=>{
       const item={id:x.id};for(const field of remoteFieldMap[t])item[field]=x[field]??'';
       if(t==='ventas')item.cliente=x.cliente_id||'',item.vehiculo=x.vehiculo_id||'';
