@@ -1,4 +1,4 @@
-// Prueba la migración sobre un Postgres local (PGlite) con el esquema de producción inferido.
+// Prueba la migración sobre un Postgres local (PGlite) con una réplica exacta del esquema de producción.
 // No se conecta a Supabase. Ejecutar: cd tests && npm test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -9,7 +9,7 @@ const root = new URL('../', import.meta.url);
 // gen_random_uuid() es nativo desde Postgres 13; PGlite no trae pgcrypto.
 const read = p => readFileSync(new URL(p, root), 'utf8').replace(/create extension if not exists pgcrypto;/g, '');
 const MIGRACION = read('supabase/migrations/20261209120000_asistente_operativo.sql');
-const BASE = read('demo/esquema_base_inferido.sql').replace('\\i supabase/schema.sql', () => read('supabase/schema.sql'));
+const BASE = read('demo/esquema_produccion.sql'); // réplica exacta del esquema real
 
 const ADMIN = '00000000-0000-4000-8000-000000000001';
 const VENDEDOR = '00000000-0000-4000-8000-000000000002';
@@ -40,9 +40,9 @@ test('conserva datos existentes y estados previos de tareas', async () => {
   const db = new PGlite();
   await db.exec(BASE);
   await db.exec(`insert into auth.users values ('${ADMIN}'); insert into public.profiles values ('${ADMIN}','Dueño','admin',now());
-    insert into public.clientes(nombre,telefono) values ('Cliente viejo','2974000000');
-    insert into public.tareas(detalle,estado) values ('Llamar','Realizada');
-    insert into public.ventas(fecha,importe,estado) values ('2026-10-01',1000,'Concretada');`);
+    insert into public.clientes(nombre,telefono,created_by) values ('Cliente viejo','2974000000','${ADMIN}');
+    insert into public.tareas(detalle,estado,created_by) values ('Llamar','Realizada','${ADMIN}');
+    insert into public.ventas(fecha,importe,estado,created_by) values ('2026-10-01',1000,'Concretada','${ADMIN}');`);
   await db.exec(MIGRACION);
   assert.equal((await q1(db, `select count(*)::int n from public.clientes where telefono_normalizado='+5492974000000'`)).n, 1);
   assert.equal((await q1(db, `select estado from public.tareas`)).estado, 'Realizada');

@@ -51,7 +51,7 @@ Corren la migración sobre Postgres real (PGlite): teléfonos, idempotencia, con
 1. **Copia de seguridad** de la base de producción (Supabase › Database › Backups).
 2. **Proyecto de prueba:** aplicar `supabase/migrations/20261209120000_asistente_operativo.sql` en un proyecto Supabase de prueba y probar contra él. La migración es idempotente, solo agrega columnas, tablas y funciones, y no borra datos.
 3. **Producción:** aplicar la misma migración desde el SQL Editor.
-4. **Parámetros:** `update parametros set valor = valor || '{"whatsapp":"549XXXXXXXXXX","responsable_default":"<uuid del vendedor>"}' where clave='web';` y revisar `costos_compra` (traslado por km, gestoría, acondicionamiento, margen) y `stock` (capital, días).
+4. **Parámetros:** `update parametros set valor = valor || '{"whatsapp":"549XXXXXXXXXX","responsable_por_defecto":"<uuid del vendedor>"}' where clave='web';` y revisar `costos_compra` (traslado por km, gestoría, acondicionamiento, margen) y `stock` (capital, días).
 5. **Deploy de preview** en Vercel con la rama y prueba del CRM y de `/web/`.
 6. **Publicar:** en "Web y publicaciones", cargar precio público y fotos de cada unidad y tocar "Publicar en la web".
 7. **Merge a `main`.**

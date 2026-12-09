@@ -1,6 +1,6 @@
 -- PASO 2 · APLICA LOS CAMBIOS. Hacelo después de la copia de seguridad y del paso 1.
 -- Todo corre en una sola transacción: si algo falla, no queda nada aplicado y los datos siguen igual.
--- Generado desde supabase/migrations/20261209120000_asistente_operativo.sql (no editar a mano).
+-- Generado con supabase/produccion/generar.mjs desde la migración (no editar a mano).
 begin;
 
 -- CostichCRM · Asistente operativo (fases 1, 2, 3 parcial, 5 y 6 parcial)
@@ -19,9 +19,9 @@ create table if not exists public.parametros (
 );
 alter table public.parametros enable row level security;
 drop policy if exists "parametros read team" on public.parametros;
-create policy "parametros read team" on public.parametros for select to authenticated using ((select public.has_profile()));
+create policy "parametros read team" on public.parametros for select to authenticated using ((select private.is_member()));
 drop policy if exists "parametros write admin" on public.parametros;
-create policy "parametros write admin" on public.parametros for all to authenticated using ((select public.is_admin())) with check ((select public.is_admin()));
+create policy "parametros write admin" on public.parametros for all to authenticated using ((select private.is_admin())) with check ((select private.is_admin()));
 
 insert into public.parametros (clave, valor, descripcion) values
   ('costos_compra', '{"traslado_ars_por_km": 1800, "acondicionamiento_ars": 450000, "gestoria_ars": 350000, "otros_ars": 0, "margen_objetivo_pct": 12}', 'Valores configurables para calcular costo de llegada y precio máximo de compra'),
@@ -270,18 +270,18 @@ do $$ declare t text; begin
   foreach t in array array['permutas','oportunidades','alertas','consultas','mensajes','publicaciones'] loop
     execute format('alter table public.%I enable row level security', t);
     execute format('drop policy if exists %I on public.%I', t || ' read team', t);
-    execute format('create policy %I on public.%I for select to authenticated using ((select public.has_profile()))', t || ' read team', t);
+    execute format('create policy %I on public.%I for select to authenticated using ((select private.is_member()))', t || ' read team', t);
     execute format('drop policy if exists %I on public.%I', t || ' insert team', t);
-    execute format('create policy %I on public.%I for insert to authenticated with check ((select public.has_profile()))', t || ' insert team', t);
+    execute format('create policy %I on public.%I for insert to authenticated with check ((select private.is_member()))', t || ' insert team', t);
     execute format('drop policy if exists %I on public.%I', t || ' update team', t);
-    execute format('create policy %I on public.%I for update to authenticated using ((select public.has_profile())) with check ((select public.has_profile()))', t || ' update team', t);
+    execute format('create policy %I on public.%I for update to authenticated using ((select private.is_member())) with check ((select private.is_member()))', t || ' update team', t);
     execute format('drop policy if exists %I on public.%I', t || ' delete admin', t);
-    execute format('create policy %I on public.%I for delete to authenticated using ((select public.is_admin()))', t || ' delete admin', t);
+    execute format('create policy %I on public.%I for delete to authenticated using ((select private.is_admin()))', t || ' delete admin', t);
   end loop;
 end $$;
 alter table public.auditoria enable row level security;
 drop policy if exists "auditoria read admin" on public.auditoria;
-create policy "auditoria read admin" on public.auditoria for select to authenticated using ((select public.is_admin()));
+create policy "auditoria read admin" on public.auditoria for select to authenticated using ((select private.is_admin()));
 
 -- ───────────────────────── Web pública: catálogo (solo datos aprobados) ─────────────────────────
 create or replace function public.web_catalogo() returns table (
@@ -381,7 +381,7 @@ create or replace function public.registrar_respuesta_cliente(p_cliente uuid, p_
 language plpgsql security definer set search_path = '' as $$
 declare es_baja boolean; canceladas integer := 0; t integer := 0;
 begin
-  if not public.has_profile() then raise exception 'Sin permiso'; end if;
+  if not private.is_member() then raise exception 'Sin permiso'; end if;
   es_baja := p_texto ~* '\m(baja|no me (escriban|contacten|manden)|dejen de|stop|no quiero (mas|más) mensajes)\M';
   insert into public.mensajes (cliente_id, canal, direccion, texto, estado, created_by)
   values (p_cliente, p_canal, 'entrante', p_texto, 'Recibido', auth.uid());
@@ -460,7 +460,7 @@ create table if not exists public.asistente_ejecuciones (
 alter table public.asistente_ejecuciones enable row level security;
 drop policy if exists "asistente read own or admin" on public.asistente_ejecuciones;
 create policy "asistente read own or admin" on public.asistente_ejecuciones for select to authenticated
-  using (usuario_id = (select auth.uid()) or (select public.is_admin()));
+  using (usuario_id = (select auth.uid()) or (select private.is_admin()));
 
 create or replace function public.texto_busqueda(t text) returns text language sql immutable as $$
   select lower(regexp_replace(translate(coalesce(t, ''), 'ÁÉÍÓÚÜÑáéíóúüñ', 'AEIOUUNaeiouun'), '\s+', ' ', 'g'))
@@ -480,7 +480,7 @@ declare
   lead uuid; perm uuid; tid uuid; tareas uuid[] := '{}'; guardado jsonb := '[]'::jsonb; conflictos jsonb := '[]'::jsonb;
   candidatos jsonb; res jsonb; tipo_tarea text; fecha_tarea date; hora_tarea time;
 begin
-  if uid is null or not public.has_profile() then raise exception 'Sin permiso para usar el asistente'; end if;
+  if uid is null or not private.is_member() then raise exception 'Sin permiso para usar el asistente'; end if;
   if k is null or length(k) < 8 then raise exception 'Falta la clave de la operación'; end if;
   select e.resultado into previo from public.asistente_ejecuciones e where e.clave = k;
   if found then return previo || jsonb_build_object('duplicada', true); end if;
@@ -633,7 +633,7 @@ create or replace function public.vehiculo_permisos() returns trigger language p
 begin
   if auth.uid() is null then return new; end if; -- SQL Editor / procesos del servidor
   if (new.precio_publico is distinct from old.precio_publico or new.reserva_vence is distinct from old.reserva_vence)
-     and not public.is_admin() and old.responsable_id is distinct from auth.uid() then
+     and not private.is_admin() and old.responsable_id is distinct from auth.uid() then
     raise exception 'Solo el responsable de la unidad o un administrador puede cambiar el precio público o la reserva';
   end if;
   return new;
@@ -647,6 +647,27 @@ create or replace function public.web_config() returns jsonb language sql stable
 $$;
 revoke all on function public.web_config() from public;
 grant execute on function public.web_config() to anon, authenticated;
+
+-- Autor de registros creados sin usuario conectado (consultas de la web) o desde funciones del servidor.
+-- La app ya completa created_by; esto solo cubre los casos en que viene vacío.
+create or replace function private.completar_autor() returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  if new.created_by is null then
+    new.created_by := coalesce(
+      auth.uid(),
+      (select (valor ->> 'responsable_por_defecto')::uuid from public.parametros where clave = 'web'
+         and exists (select 1 from public.profiles pr where pr.id = (valor ->> 'responsable_por_defecto')::uuid)),
+      (select id from public.profiles where rol = 'admin' order by created_at limit 1));
+  end if;
+  return new;
+end $$;
+revoke all on function private.completar_autor() from public;
+do $$ declare t text; begin
+  foreach t in array array['clientes','vehiculos','ventas','tareas','leads'] loop
+    execute format('drop trigger if exists %I on public.%I', t || '_autor', t);
+    execute format('create trigger %I before insert on public.%I for each row execute function private.completar_autor()', t || '_autor', t);
+  end loop;
+end $$;
 
 
 -- Comprobación: si algo de esto falta, la transacción se cancela.

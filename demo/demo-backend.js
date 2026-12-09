@@ -26,14 +26,14 @@ async function texto(nombre) {
 }
 
 async function preparar() {
-  const version = 'asistente-20261209-v3';
+  const version = 'asistente-20261209-v4';
   const ya = await pg.query(`select to_regclass('public.demo_version') is not null as hay`);
   if (ya.rows[0].hay) {
     const v = await pg.query('select v from public.demo_version');
     if (v.rows[0] && v.rows[0].v === version) return;
   }
-  const [esquema, schema, migracion, seed] = await Promise.all([
-    texto('esquema_base_inferido.sql'), texto('../supabase/schema.sql'),
+  const [esquema, migracion, seed] = await Promise.all([
+    texto('esquema_produccion.sql'),
     texto('../supabase/migrations/20261209120000_asistente_operativo.sql'), texto('seed_demo.sql'),
   ]);
   const sinPgcrypto = s => s.replace(/create extension if not exists pgcrypto;/g, '');
@@ -44,8 +44,8 @@ async function preparar() {
       if (v.rows[0] && v.rows[0].v === version) return;
     }
     // Versión nueva de la demo: se recrea desde cero (son datos de prueba).
-    await tx.exec('drop schema if exists public cascade; create schema public; drop schema if exists auth cascade;');
-    await tx.exec(sinPgcrypto(esquema.replace('\\i supabase/schema.sql', () => schema)));
+    await tx.exec('drop schema if exists public cascade; create schema public; drop schema if exists auth cascade; drop schema if exists private cascade;');
+    await tx.exec(sinPgcrypto(esquema));
     await tx.exec(sinPgcrypto(migracion));
     await tx.exec(seed);
     await tx.exec(`create table public.demo_version (v text); insert into public.demo_version values ('${version}'); revoke all on public.demo_version from anon, authenticated;`);
