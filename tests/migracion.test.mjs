@@ -225,3 +225,24 @@ test('cambio de precio deja acción pendiente legible en canales manuales', asyn
   assert.equal(p.estado, 'Desactualizado');
   assert.equal(p.accion_pendiente, 'Actualizar precio a $ 19.500.000');
 });
+
+test('web pública: testimonios y datos de contacto sin exponer datos internos', async () => {
+  const WEB = read('supabase/migrations/20261209140000_web_publica.sql');
+  const db = await nuevaBase();
+  await db.exec(`update public.parametros set valor = valor || '{"whatsapp":"5492975088614","responsable_por_defecto":"${ADMIN}"}' where clave='web'`);
+  await db.exec(WEB);
+  await db.exec(WEB); // repetible: no duplica testimonios ni pisa datos cargados
+  assert.equal((await q1(db, `select count(*)::int n from public.testimonios`)).n, 6);
+  await comoAnon(db);
+  await db.exec('set role anon');
+  const cfg = (await q1(db, `select public.web_config() c`)).c;
+  assert.equal(cfg.whatsapp, '5492975088614');
+  assert.equal(cfg.direccion, 'Carolina Marchessi y Costanera Sur');
+  assert.equal(cfg.responsable_por_defecto, undefined);
+  assert.equal((await db.query(`select * from public.web_testimonios()`)).rows.length, 6);
+  assert.equal((await db.query(`select * from public.testimonios`)).rows.length, 0); // tabla cerrada al público
+  await assert.rejects(db.query(`insert into public.testimonios(texto) values ('spam')`));
+  await db.exec('reset role');
+  await db.exec(`update public.testimonios set publicado = false where orden = 60`);
+  assert.equal((await db.query(`select * from public.web_testimonios()`)).rows.length, 5);
+});

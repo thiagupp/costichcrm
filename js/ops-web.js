@@ -24,8 +24,52 @@
     });
     root.append(h('div', { class: 'ops-page' },
       h('div', { class: 'ops-page-head' }, h('div', { style: 'flex:1' }, h('h2', {}, 'Web y publicaciones'), h('p', {}, 'La web muestra solo unidades aprobadas, con precio público y datos confirmados. Costos, márgenes y clientes nunca salen del CRM.')), h('a', { class: 'ops-btn', href: URL_WEB(), target: '_blank', rel: 'noopener' }, 'Ver web ↗')),
-      h('div', { class: 'ops-card ops-scroll' }, h('table', { class: 'ops-table' }, h('thead', {}, h('tr', {}, ['Unidad', 'Etapa', 'Precio público', 'Web', 'Canales', ''].map(x => h('th', {}, x)))), h('tbody', {}, filas.length ? filas : h('tr', {}, h('td', { colspan: 6, class: 'ops-empty' }, 'Sin unidades.')))))));
+      h('div', { class: 'ops-card ops-scroll' }, h('table', { class: 'ops-table' }, h('thead', {}, h('tr', {}, ['Unidad', 'Etapa', 'Precio público', 'Web', 'Canales', ''].map(x => h('th', {}, x)))), h('tbody', {}, filas.length ? filas : h('tr', {}, h('td', { colspan: 6, class: 'ops-empty' }, 'Sin unidades.'))))),
+      tarjetaTestimonios()));
   };
+
+  // Testimonios y entregas que muestra la web (foto, frase y vehículo). Se ocultan o muestran al instante.
+  function tarjetaTestimonios() {
+    const lista = h('div', { class: 'ops-muted' }, 'Cargando…');
+    const card = h('div', { class: 'ops-card' }, h('div', { class: 'ops-row', style: 'justify-content:space-between' }, h('h3', { style: 'margin:0' }, 'Testimonios y entregas en la web'), btn('Agregar testimonio', 'sm', () => editar(null))), lista);
+    async function cargar() {
+      try {
+        const rows = await Ops.q(db.from('testimonios').select('*').order('orden').order('created_at', { ascending: false }));
+        lista.className = ''; lista.replaceChildren(...(rows.length ? rows.map(t => h('div', { class: 'ops-row', style: 'align-items:center;border-top:1px solid #2c2c30;padding:8px 0' },
+          t.foto_url ? h('img', { src: t.foto_url, alt: '', style: 'width:44px;height:58px;object-fit:cover;border-radius:8px' }) : null,
+          h('div', { style: 'flex:1;min-width:0' }, h('strong', {}, '“' + t.texto.replace(/^[“"]|[”"]$/g, '') + '”'), h('div', { class: 'ops-muted', style: 'font-size:12px' }, (t.detalle || 'sin detalle') + ' · orden ' + t.orden)),
+          h('span', { class: 'ops-state ' + (t.publicado ? 'ok' : 'off') }, t.publicado ? 'Visible' : 'Oculto'),
+          btn(t.publicado ? 'Ocultar' : 'Mostrar', 'sm ghost', async () => { try { await Ops.q(db.from('testimonios').update({ publicado: !t.publicado }).eq('id', t.id).select('id').maybeSingle()); cargar(); } catch (e) { Ops.err(e); } }),
+          btn('Editar', 'sm', () => editar(t)))) : [h('p', { class: 'ops-muted' }, 'Todavía no hay testimonios.')]));
+      } catch (e) { lista.textContent = 'No se pudieron cargar los testimonios: ' + e.message; }
+    }
+    function editar(t) {
+      const d = h('dialog', { class: 'ops-sheet' });
+      const f = { texto: h('input', { value: t ? t.texto : '', maxlength: 200, placeholder: 'Excelente atención de principio a fin.' }), detalle: h('input', { value: (t && t.detalle) || '', maxlength: 80, placeholder: 'Ej.: Hilux SRX · Juan Pérez' }),
+        orden: h('input', { type: 'number', value: t ? t.orden : 100 }), foto: h('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp' }) };
+      const campo = (label, c) => h('label', { class: 'ops-field' }, label, c);
+      const guardar = btn('Guardar', '', async () => {
+        if (f.texto.value.trim().length < 3) return Ops.toast('Escribí la frase del cliente.', 'error');
+        guardar.disabled = true;
+        try {
+          const fila = { texto: f.texto.value.trim(), detalle: f.detalle.value.trim() || null, orden: Number(f.orden.value) || 100 };
+          const archivo = f.foto.files && f.foto.files[0];
+          if (archivo) { if (archivo.size > 5242880) throw Error('La foto debe pesar menos de 5 MB.'); fila.foto_url = await uploadVehiclePhoto(archivo); }
+          else if (!t) throw Error('Elegí la foto de la entrega.');
+          if (t) await Ops.q(db.from('testimonios').update(fila).eq('id', t.id).select('id').maybeSingle());
+          else await Ops.q(db.from('testimonios').insert(Object.assign(fila, { created_by: Ops.usuario().id })).select('id').maybeSingle());
+          Ops.toast('Testimonio guardado: ya se ve en la web'); d.close(); cargar();
+        } catch (e) { guardar.disabled = false; Ops.err(e); }
+      });
+      const borrar = t && Ops.esAdmin() ? btn('Eliminar', 'ghost', async () => { if (!confirm('¿Eliminar este testimonio de la web? No se puede deshacer.')) return; try { await Ops.q(db.from('testimonios').delete().eq('id', t.id).select('id').maybeSingle()); d.close(); cargar(); } catch (e) { Ops.err(e); } }) : null;
+      d.append(h('div', { class: 'ops-sheet-head' }, h('h2', {}, t ? 'Editar testimonio' : 'Nuevo testimonio'), btn('Cerrar', 'ghost', () => d.close())),
+        h('div', { class: 'ops-sheet-body' }, h('div', { class: 'ops-form' }, campo('Frase del cliente', f.texto), campo('Vehículo / cliente (opcional)', f.detalle), campo('Orden (menor = primero)', f.orden), campo(t ? 'Cambiar foto (opcional)' : 'Foto de la entrega', f.foto)),
+          h('p', { class: 'ops-muted', style: 'font-size:12px' }, 'Publicá solo fotos y nombres de clientes que dieron su permiso.'), h('div', { class: 'ops-row' }, guardar, borrar)));
+      document.body.append(d); d.onclose = () => d.remove(); d.showModal();
+    }
+    cargar();
+    return card;
+  }
 
   async function actualizar(v, cambios, mensaje) {
     const data = await Ops.q(db.from('vehiculos').update(cambios).eq('id', v.id).select('*').maybeSingle());

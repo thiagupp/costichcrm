@@ -26,15 +26,15 @@ async function texto(nombre) {
 }
 
 async function preparar() {
-  const version = 'asistente-20261209-v4';
+  const version = 'asistente-20261209-v5';
   const ya = await pg.query(`select to_regclass('public.demo_version') is not null as hay`);
   if (ya.rows[0].hay) {
     const v = await pg.query('select v from public.demo_version');
     if (v.rows[0] && v.rows[0].v === version) return;
   }
-  const [esquema, migracion, seed] = await Promise.all([
+  const [esquema, migracion, migracionWeb, seed] = await Promise.all([
     texto('esquema_produccion.sql'),
-    texto('../supabase/migrations/20261209120000_asistente_operativo.sql'), texto('seed_demo.sql'),
+    texto('../supabase/migrations/20261209120000_asistente_operativo.sql'), texto('../supabase/migrations/20261209140000_web_publica.sql'), texto('seed_demo.sql'),
   ]);
   const sinPgcrypto = s => s.replace(/create extension if not exists pgcrypto;/g, '');
   await pg.transaction(async tx => {
@@ -47,6 +47,7 @@ async function preparar() {
     await tx.exec('drop schema if exists public cascade; create schema public; drop schema if exists auth cascade; drop schema if exists private cascade;');
     await tx.exec(sinPgcrypto(esquema));
     await tx.exec(sinPgcrypto(migracion));
+    await tx.exec(sinPgcrypto(migracionWeb));
     await tx.exec(seed);
     await tx.exec(`create table public.demo_version (v text); insert into public.demo_version values ('${version}'); revoke all on public.demo_version from anon, authenticated;`);
   });

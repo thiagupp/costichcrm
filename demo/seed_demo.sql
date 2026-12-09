@@ -5,7 +5,7 @@ insert into auth.users (id) values
 insert into public.profiles (id, nombre, rol) values
   ('00000000-0000-4000-8000-0000000000a1', 'Dueño (demo)', 'admin'),
   ('00000000-0000-4000-8000-0000000000b2', 'Vendedor (demo)', 'vendedor') on conflict do nothing;
-update public.parametros set valor = '{"whatsapp": "5492962000000", "responsable_por_defecto": "00000000-0000-4000-8000-0000000000b2"}' where clave = 'web';
+update public.parametros set valor = valor || '{"whatsapp": "5492962000000", "responsable_por_defecto": "00000000-0000-4000-8000-0000000000b2"}' where clave = 'web';
 insert into public.parametros (clave, valor, descripcion) values ('capital', '{"disponible_ars": 60000000}', 'Capital disponible para compras (demo)') on conflict do nothing;
 
 insert into public.vehiculos (id, marca, modelo, version, anio, kilometraje, color, combustible, transmision, carroceria, patente, costo, precio, moneda,

@@ -344,7 +344,7 @@ begin
   resp := coalesce(veh.responsable_id, (select (valor ->> 'responsable_por_defecto')::uuid from public.parametros where clave = 'web'));
   detalle := case tipo when 'permuta' then 'Responder solicitud de permuta' when 'visita' then 'Confirmar visita solicitada'
              when 'busqueda' then 'Buscar vehículo pedido' else 'Responder consulta web' end
-             || coalesce(' · ' || concat_ws(' ', veh.marca, veh.modelo, veh.anio), '') || ' · ' || nombre;
+             || coalesce(' · ' || nullif(concat_ws(' ', veh.marca, veh.modelo, veh.anio), ''), '') || ' · ' || nombre;
   perform set_config('costich.origen', 'web', true);
   insert into public.tareas (cliente_id, detalle, fecha, hora, tipo, estado, responsable_id, vehiculo_id, origen, clave_unica)
   values (cli, detalle, (now() at time zone 'America/Argentina/Buenos_Aires')::date,
