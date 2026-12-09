@@ -1,0 +1,9 @@
+{
+  "rewrites": [
+    { "source": "/web", "has": [{ "type": "query", "key": "unidad" }], "destination": "/api/ficha" },
+    { "source": "/web/", "has": [{ "type": "query", "key": "unidad" }], "destination": "/api/ficha" }
+  ],
+  "functions": {
+    "api/ficha.js": { "includeFiles": "web/index.html", "maxDuration": 10 }
+  }
+}
