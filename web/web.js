@@ -46,7 +46,8 @@
   };
   const ico = n => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('fill', 'none'); s.setAttribute('stroke', 'currentColor'); s.setAttribute('stroke-width', '2'); s.setAttribute('stroke-linecap', 'round'); s.setAttribute('stroke-linejoin', 'round'); s.setAttribute('aria-hidden', 'true'); s.innerHTML = P[n] || ''; return s; };
   const cap = s => String(s || '').toLowerCase().replace(/(^|[\s-])(\p{L})/gu, (m, a, b) => a + b.toUpperCase());
-  const marcaModelo = v => [v.marca, v.modelo].filter(Boolean).map(x => x.length <= 4 && x === x.toUpperCase() ? x : cap(x)).join(' ');
+  const SIGLAS = ['BMW', 'VW', 'DS', 'BYD', 'JAC', 'GWM', 'MG', 'RAM', 'JMC', 'DFSK', 'BAIC', 'KTM', 'GMC'];
+  const marcaModelo = v => [v.marca, v.modelo].filter(Boolean).map(x => SIGLAS.includes(x.toUpperCase()) ? x.toUpperCase() : x.length <= 4 && /\d/.test(x) ? x.toUpperCase() : cap(x)).join(' ');
   const titulo = v => [marcaModelo(v), v.version].filter(Boolean).join(' ');
   const pesos = n => '$ ' + Math.round(n).toLocaleString('es-AR');
   const precio = v => v.precio ? (v.moneda === 'USD' ? 'US$ ' + Math.round(v.precio).toLocaleString('es-AR') : pesos(v.precio)) : (v.estado === 'Vendido' ? 'Vendido' : 'Consultar');

@@ -19,7 +19,8 @@ function leerPlantilla() {
 
 const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const cap = s => s.toLowerCase().replace(/(^|[\s-])(\p{L})/gu, (m, a, b) => a + b.toUpperCase());
-const nombre = x => (x.length <= 4 && x === x.toUpperCase() ? x : cap(x));
+const SIGLAS = ['BMW', 'VW', 'DS', 'BYD', 'JAC', 'GWM', 'MG', 'RAM', 'JMC', 'DFSK', 'BAIC', 'KTM', 'GMC'];
+const nombre = x => (SIGLAS.includes(x.toUpperCase()) ? x.toUpperCase() : x.length <= 4 && /\d/.test(x) ? x.toUpperCase() : cap(x));
 const miles = n => Math.round(Number(n)).toLocaleString('es-AR');
 
 function precio(v) {
