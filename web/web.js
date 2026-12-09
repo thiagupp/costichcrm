@@ -375,3 +375,16 @@
   }
   iniciar();
 })();
+
+/* Halo rojo del fondo que sigue al cursor (o al dedo en el celular), con movimiento suave */
+(function () {
+  const f = document.getElementById('fondo'); if (!f || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  let x = innerWidth / 2, y = innerHeight * 0.3, tx = x, ty = y, activo = false;
+  addEventListener('pointermove', ev => { tx = ev.clientX; ty = ev.clientY; if (!activo) { activo = true; requestAnimationFrame(paso); } }, { passive: true });
+  function paso() {
+    x += (tx - x) * 0.12; y += (ty - y) * 0.12;
+    f.style.setProperty('--mx', x + 'px'); f.style.setProperty('--my', y + 'px');
+    if (Math.abs(tx - x) + Math.abs(ty - y) > 0.5) requestAnimationFrame(paso); else activo = false;
+  }
+  f.style.setProperty('--mx', x + 'px'); f.style.setProperty('--my', y + 'px');
+})();
