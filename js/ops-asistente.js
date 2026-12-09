@@ -21,6 +21,8 @@
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(texto.replace(/US\$/g, 'dólares ').replace(/\$ ?/g, '').replace(/·/g, ', '));
     u.lang = (voz && voz.lang) || 'es-AR'; if (voz) u.voice = voz; u.rate = 1.03;
+    // Mientras habla, "Erick" no escucha (para no oírse a sí mismo).
+    Erick.pausar('voz'); u.onend = u.onerror = () => Erick.reanudar('voz');
     speechSynthesis.speak(u);
   }
   // iOS solo habilita la voz si se inicia durante un toque del usuario.
@@ -29,7 +31,9 @@
   function boton(txt, cls, fn) { const b = h('button', { class: 'ops-btn ' + (cls || ''), type: 'button' }, txt); b.onclick = fn; return b; }
 
   const Asis = Ops.secciones.asistente = {};
+  let dialogoActual = null;
   Asis.abrir = function (opts = {}) {
+    if (dialogoActual) dialogoActual.close();
     const d = h('dialog', { class: 'ops-sheet', 'aria-label': 'Hablar con Costich' });
     const cerrar = h('button', { class: 'ops-x', 'aria-label': 'Cerrar' }, '×'); cerrar.onclick = () => { parar(); if (TTS) speechSynthesis.cancel(); d.close(); };
     const caja = h('textarea', { placeholder: 'Ej.: Anotá a Martín Pérez. Busca Hilux automática, tiene una Amarok 2018 para entregar, su presupuesto es de 40 millones de pesos y quiere que lo llame el jueves a las diez', 'aria-label': 'Comando para el asistente', enterkeyhint: 'send' });
@@ -43,25 +47,31 @@
     d.append(h('div', { class: 'ops-sheet-head' }, h('h2', {}, '🎙 Hablar con Costich'), cerrar),
       h('div', { class: 'ops-sheet-body' }, SR ? mic : null, estadoMic, caja, h('div', { class: 'ops-row' }, vozToggle, h('span', { class: 'grow' }), enviar), ejemplos, salida));
     if (!SR) mic.remove();
-    document.body.append(d); d.onclose = () => { parar(); d.remove(); }; d.showModal();
+    document.body.append(d); d.onclose = () => { parar(); clearTimeout(silencio); d.remove(); if (dialogoActual === d) dialogoActual = null; Erick.reanudar('dictado'); }; d.showModal(); dialogoActual = d;
     if (!SR) setTimeout(() => caja.focus(), 50);
     caja.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); desbloquearVoz(); procesar(); } });
 
     // ── dictado ──
-    let rec = null, escuchando = false, base = '';
+    let rec = null, escuchando = false, base = '', silencio = null, pendiente = false;
+    // Abierto con "Erick": se envía solo después de una pausa al hablar.
+    const autoEnviar = () => { clearTimeout(silencio); pendiente = !!caja.value.trim(); if (opts.manosLibres && pendiente) silencio = setTimeout(() => { if (d.open && caja.value.trim()) procesar(); }, 1700); };
     function parar() { if (rec && escuchando) { try { rec.stop(); } catch (e) {} } }
     mic.onclick = () => {
       if (escuchando) { parar(); return; }
       desbloquearVoz();
       if (TTS) speechSynthesis.cancel();
+      Erick.pausar('dictado');
       rec = new SR(); rec.lang = 'es-AR'; rec.interimResults = true; rec.continuous = true; rec.maxAlternatives = 1;
       base = caja.value.trim() ? caja.value.trim() + ' ' : '';
       rec.onstart = () => { escuchando = true; mic.classList.add('on'); estadoMic.textContent = 'Escuchando… tocá de nuevo para terminar.'; };
-      rec.onresult = e => { let txt = ''; for (const r of e.results) txt += r[0].transcript; caja.value = base + txt.trim(); };
+      rec.onresult = e => { let txt = ''; for (const r of e.results) txt += r[0].transcript; caja.value = L.detectarPalabraClave(base + txt.trim()).resto; autoEnviar(); };
       rec.onerror = e => { estadoMic.textContent = e.error === 'not-allowed' ? 'Sin permiso de micrófono. Habilitalo en Ajustes › Safari › Micrófono, o escribí.' : e.error === 'no-speech' ? 'No te escuché. Probá de nuevo.' : 'El dictado falló (' + e.error + '). Podés escribir el comando.'; };
-      rec.onend = () => { escuchando = false; mic.classList.remove('on'); if (!/Sin permiso|falló|No te escuché/.test(estadoMic.textContent)) estadoMic.textContent = caja.value ? 'Revisá el texto y tocá Enviar.' : 'Tocá el micrófono y hablá.'; };
-      try { rec.start(); } catch (e) { estadoMic.textContent = 'No se pudo iniciar el dictado: ' + e.message; }
+      rec.onend = () => { escuchando = false; mic.classList.remove('on'); Erick.reanudar('dictado'); if (opts.manosLibres && pendiente) procesar(); if (!/Sin permiso|falló|No te escuché/.test(estadoMic.textContent)) estadoMic.textContent = caja.value ? 'Revisá el texto y tocá Enviar.' : 'Tocá el micrófono y hablá.'; };
+      try { rec.start(); } catch (e) { estadoMic.textContent = 'No se pudo iniciar el dictado: ' + e.message; Erick.reanudar('dictado'); }
     };
+    if (opts.texto) caja.value = opts.texto;
+    if (opts.dictar && SR) setTimeout(() => mic.onclick(), 150);
+    if (opts.manosLibres && opts.texto) autoEnviar();
 
     // ── interpretación y respuesta ──
     function responder(texto, extra) {
@@ -71,6 +81,7 @@
     }
 
     function procesar() {
+      clearTimeout(silencio); silencio = null; pendiente = false;
       parar();
       const texto = caja.value.trim();
       if (!texto) { estadoMic.textContent = 'Escribí o dictá un comando.'; return; }
@@ -203,6 +214,86 @@
     }
   };
 
+
+  // ───── "Erick": escucha continua de la palabra clave ─────
+  // Funciona con la app abierta y la pantalla encendida (el navegador no permite escuchar en segundo plano).
+  // Para activarlo con el teléfono bloqueado: atajo de Siri que abre la app con ?escuchar=1 (ver README).
+  const Erick = Asis.erick = (() => {
+    const KEY = 'costich_erick';
+    let rec = null, corriendo = false, bloqueado = false, reintentos = 0, despierto = null, audio = null, boton = null;
+    const pausas = new Set();
+    const activo = () => localStorage.getItem(KEY) === '1';
+    const puede = () => SR && activo() && !bloqueado && !pausas.size && Ops.usuario() && Ops.disponible && document.visibilityState === 'visible';
+    function sonar() {
+      try { if (navigator.vibrate) navigator.vibrate(40); if (!audio) return; const o = audio.createOscillator(), g = audio.createGain(); o.frequency.value = 880; g.gain.setValueAtTime(0.12, audio.currentTime); g.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + 0.18); o.connect(g).connect(audio.destination); o.start(); o.stop(audio.currentTime + 0.2); } catch (e) {}
+    }
+    function despertar(resto) {
+      despierto = null; pausas.add('dictado'); detener(); sonar();
+      Asis.abrir({ texto: resto, dictar: true, manosLibres: true });
+    }
+    function iniciar() {
+      pintar();
+      if (corriendo || !puede()) return;
+      rec = new SR(); rec.lang = 'es-AR'; rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 1;
+      rec.onstart = () => { corriendo = true; reintentos = 0; pintar(); };
+      rec.onresult = e => {
+        for (let i = e.resultIndex; i < e.results.length; i++) {
+          const r = L.detectarPalabraClave(e.results[i][0].transcript);
+          if (!r.activado) continue;
+          // Espera un instante por si el comando viene en la misma frase ("Erick, ¿qué tengo hoy?").
+          if (e.results[i].isFinal) return despertar(r.resto);
+          clearTimeout(despierto && despierto.t); despierto = { resto: r.resto, t: setTimeout(() => despierto && despertar(despierto.resto), 900) };
+          return;
+        }
+      };
+      rec.onerror = e => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { bloqueado = true; pintar(); } };
+      rec.onend = () => { corriendo = false; rec = null; pintar(); if (puede()) { reintentos++; setTimeout(iniciar, Math.min(300 * reintentos, 5000)); } };
+      try { rec.start(); } catch (e) { corriendo = false; }
+    }
+    function detener() { if (rec) { const r = rec; rec = null; try { r.abort(); } catch (e) {} } corriendo = false; pintar(); }
+    function pintar() {
+      if (!boton) return;
+      boton.hidden = !SR || !Ops.usuario() || !document.getElementById('authOverlay').hidden;
+      const [txt, cls, tip] = !activo() ? ['👂 Activar «Erick»', '', 'Tocá para que la app escuche la palabra Erick'] :
+        bloqueado ? ['🔇 Erick sin micrófono', 'warn', 'Permití el micrófono y tocá de nuevo'] :
+        corriendo ? ['👂 Decí «Erick»', 'on', 'Escuchando la palabra clave. Tocá para apagar'] :
+        pausas.size ? ['👂 Erick en pausa', 'on', 'Vuelve a escuchar al terminar'] : ['👂 Tocá para escuchar', 'warn', 'El navegador pide un toque para usar el micrófono'];
+      boton.textContent = txt; boton.className = 'ops-erick ' + cls; boton.title = tip; boton.setAttribute('aria-pressed', String(activo()));
+    }
+    function alternar() {
+      // El toque habilita el micrófono y el sonido en iPhone.
+      try { if (!audio) audio = new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch (e) {}
+      desbloquearVoz();
+      if (activo() && (corriendo || pausas.size)) { localStorage.setItem(KEY, '0'); detener(); Ops.toast('«Erick» apagado'); return; }
+      localStorage.setItem(KEY, '1'); bloqueado = false; pausas.delete('dictado'); iniciar();
+      if (activo()) Ops.toast('Decí «Erick» y después tu pedido. Ej.: «Erick, ¿qué tengo hoy?»');
+    }
+    function instalarBoton() {
+      if (!SR || boton) return;
+      boton = h('button', { type: 'button', class: 'ops-erick' }); boton.onclick = alternar;
+      document.body.append(boton); pintar();
+      document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' ? iniciar() : detener());
+    }
+    return {
+      instalarBoton, iniciar, pintar, detectar: L.detectarPalabraClave, _despertar: despertar,
+      pausar(motivo) { pausas.add(motivo); if (rec) detener(); },
+      reanudar(motivo) { pausas.delete(motivo); if (!pausas.size) setTimeout(iniciar, 250); },
+    };
+  })();
+
+  // Abrir la app escuchando (para el atajo de Siri: "Oye Siri, Erick" → abre ?escuchar=1).
+  (function abrirEscuchando() {
+    const qs = new URLSearchParams(location.search);
+    if (!qs.has('escuchar')) return;
+    qs.delete('escuchar'); history.replaceState(null, '', location.pathname + (qs.toString() ? '?' + qs : '') + location.hash);
+    let n = 0;
+    const t = setInterval(() => {
+      if (++n > 60) return clearInterval(t);
+      if (!Ops.usuario() || !Ops.disponible || !document.getElementById('authOverlay').hidden) return;
+      clearInterval(t); Asis.abrir({ dictar: true, manosLibres: true });
+    }, 500);
+  })();
+
   // Botón global (y atajo en la barra superior)
   function instalar() {
     if (document.querySelector('.ops-fab')) return;
@@ -212,7 +303,8 @@
     const top = document.getElementById('topbar');
     const quick = document.getElementById('quickClient');
     if (top && quick) { const b = h('button', { class: 'btn secondary quick', type: 'button' }, '🎙 Hablar'); b.onclick = fab.onclick; quick.before(b); }
-    const visible = () => { fab.hidden = !Ops.usuario() || !document.getElementById('authOverlay').hidden; };
+    Erick.instalarBoton();
+    const visible = () => { fab.hidden = !Ops.usuario() || !document.getElementById('authOverlay').hidden; Erick.iniciar(); };
     new MutationObserver(visible).observe(document.getElementById('authOverlay'), { attributes: true });
     visible();
   }

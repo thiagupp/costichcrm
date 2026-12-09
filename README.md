@@ -14,6 +14,16 @@ CRM de Costich Automotores (Puerto San Julián, Santa Cruz). HTML estático + Su
 | Web y publicaciones | menú OPERACIÓN | Etapa de preparación, precio público, publicación web, reserva, piezas por canal y acciones pendientes. |
 | Web pública | `/web/` | Catálogo aprobado, ficha por unidad (`/web/?unidad=slug`), WhatsApp con mensaje armado y formularios de consulta, permuta, visita y búsqueda que vuelven al CRM. |
 
+### Activar por voz: «Erick»
+
+1. Tocá **👂 Activar «Erick»** (abajo a la derecha) y permití el micrófono.
+2. Decí **«Erick»** y tu pedido, en la misma frase o después del pitido: «Erick, ¿qué tengo hoy?», «Erick, anotá a Martín Pérez…».
+3. Al hacer una pausa, el pedido se envía solo. Las consultas se responden en voz alta. Lo que guarda datos muestra el plan y espera tu confirmación.
+
+Funciona con la app abierta y la pantalla encendida: ninguna web puede escuchar con el teléfono bloqueado. Mientras el asistente habla o dicta, la escucha se pausa. Se apaga tocando el mismo botón.
+
+**Con el iPhone bloqueado («Oye Siri, Erick»):** app Atajos › Nuevo atajo › acción **Abrir URL** con `https://costichcrm.vercel.app/?escuchar=1` › nombre del atajo: **Erick**. Al decir «Oye Siri, Erick», la app se abre con el micrófono listo. Si Safari pide un toque, tocá 🎙.
+
 ### Probar sin tocar producción (modo demo)
 
 En `localhost` el CRM arranca en **modo demo**: Postgres corre dentro del navegador (PGlite) con el mismo esquema, migración y reglas de acceso (RLS) que Supabase, y los datos quedan solo en ese navegador. En otro dominio se activa con `?demo=1` y se desactiva con `?demo=0`.

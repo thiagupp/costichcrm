@@ -70,3 +70,11 @@ dialog.ops-sheet::backdrop{background:#000a;backdrop-filter:blur(2px)}
 .ops-banner{border:1px solid #6b4b12;background:#2a2010;color:#ffd894;border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.45}
 .ops-demo-cred{margin-top:12px;border:1px dashed #c98a12;border-radius:12px;padding:10px;font-size:12.5px;color:#ffd894;line-height:1.5}
 nav#nav .nav-ops .ops-badge{float:right}
+
+/* Palabra clave «Erick» */
+.ops-erick{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:calc(84px + env(safe-area-inset-bottom));z-index:900;border:1px solid #3a3a42;background:#17171bf0;color:#d9d9e0;border-radius:999px;padding:8px 14px;font:600 13px system-ui;cursor:pointer;min-height:40px;box-shadow:0 6px 18px #0007}
+.ops-erick.on{border-color:#2c7a4c;color:#9be3bb}
+.ops-erick.on::before{content:'';display:inline-block;width:8px;height:8px;border-radius:50%;background:#41c486;margin-right:6px;animation:opsErick 1.6s infinite}
+.ops-erick.warn{border-color:#c98a12;color:#ffd58a}
+@keyframes opsErick{0%,100%{opacity:1}50%{opacity:.25}}
+@media (prefers-reduced-motion:reduce){.ops-erick.on::before{animation:none}}

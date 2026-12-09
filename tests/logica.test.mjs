@@ -116,3 +116,11 @@ test('alertas operativas con clave única', () => {
   assert.deepEqual(a.map(x => x.tipo).sort(), ['consulta_sin_atender', 'entrega_proxima', 'reserva_vence', 'stock_demorado']);
   assert.equal(new Set(a.map(x => x.clave_unica)).size, 4);
 });
+
+test('palabra clave Erick', () => {
+  const d = L.detectarPalabraClave;
+  for (const t of ['Erick', 'erick', 'Eric', 'Erik', 'Hey Erick', 'oye Erik,', 'Érick.', 'Herick']) assert.equal(d(t).activado, true, t);
+  assert.deepEqual(d('Erick, ¿qué tengo hoy?'), { activado: true, resto: '¿qué tengo hoy?' });
+  assert.equal(d('Hey Erick anotá a Martín Pérez').resto, 'anotá a Martín Pérez');
+  for (const t of ['anotá a Eric González', 'Erika', 'América', 'qué tengo hoy', 'Ericsson', '']) assert.equal(d(t).activado, false, t);
+});
