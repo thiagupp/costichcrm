@@ -669,6 +669,16 @@ do $$ declare t text; begin
   end loop;
 end $$;
 
+-- Endurecimiento: Supabase da permiso de ejecución a anon por defecto. Solo quedan públicas las funciones web_*.
+revoke execute on function public.asistente_ejecutar(jsonb), public.puede_enviar(uuid),
+  public.registrar_respuesta_cliente(uuid, text, text) from anon;
+revoke execute on function public.auditar(), public.vehiculo_cambio_publicacion(), public.vehiculo_permisos(),
+  public.clientes_tel_trigger(), public.tocar_updated_at(), private.completar_autor() from anon, authenticated;
+alter function public.normalizar_telefono(text) set search_path = '';
+alter function public.clientes_tel_trigger() set search_path = '';
+alter function public.tocar_updated_at() set search_path = '';
+alter function public.texto_busqueda(text) set search_path = '';
+
 
 -- Comprobación: si algo de esto falta, la transacción se cancela.
 do $$ begin
