@@ -1,0 +1,583 @@
+/* CostichCRM · lógica pura (sin DOM ni red). Se usa en el navegador y en las pruebas de Node.
+   - Interpretación de comandos en español argentino → acciones tipadas.
+   - Fechas y horas en hora de Argentina (UTC-3, sin horario de verano).
+   - Oportunidades de compra: lectura de avisos, duplicados, costos y coincidencias. */
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.CostichLogic = api;
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  const TZ = 'America/Argentina/Buenos_Aires';
+  const sinAcentos = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '');
+  const norm = s => sinAcentos(s).toLowerCase().replace(/\s+/g, ' ').trim();
+  const cap = s => String(s || '').split(/(\s+)/).map((w, i) => i > 0 && /^(de|del|la|las|los|y)$/i.test(w) ? w.toLowerCase() : w.charAt(0).toUpperCase() + w.slice(1)).join('');
+
+  // ───────────── Fechas (Argentina) ─────────────
+  function partesAR(ahora = new Date()) {
+    const f = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', weekday: 'short' });
+    const p = Object.fromEntries(f.formatToParts(ahora).map(x => [x.type, x.value]));
+    const dows = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+    return { y: +p.year, m: +p.month, d: +p.day, h: +p.hour, min: +p.minute, dow: dows[p.weekday] };
+  }
+  const iso = (y, m, d) => { const t = new Date(Date.UTC(y, m - 1, d)); return t.toISOString().slice(0, 10); };
+  function sumarDias(fechaIso, n) { const t = new Date(fechaIso + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); }
+  function hoyAR(ahora) { const p = partesAR(ahora); return iso(p.y, p.m, p.d); }
+  function dowDe(fechaIso) { return new Date(fechaIso + 'T12:00:00Z').getUTCDay(); }
+  const DIAS = ['domingo', 'lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado'];
+  const DIAS_TXT = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+  const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+  function fechaLarga(fechaIso, hora) {
+    if (!fechaIso) return '';
+    const [y, m, d] = fechaIso.split('-').map(Number);
+    return DIAS_TXT[dowDe(fechaIso)] + ' ' + d + ' de ' + MESES[m - 1] + (hora ? ' a las ' + hora.slice(0, 5) : '') + (y !== partesAR().y ? ' de ' + y : '');
+  }
+
+  const NUM = { un: 1, uno: 1, una: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9, diez: 10, once: 11, doce: 12, trece: 13, catorce: 14, quince: 15, dieciseis: 16, diecisiete: 17, dieciocho: 18, diecinueve: 19, veinte: 20, veintiuno: 21, veintidos: 22, veintitres: 23, veinticuatro: 24, veinticinco: 25, treinta: 30, cuarenta: 40, cincuenta: 50, sesenta: 60, setenta: 70, ochenta: 80, noventa: 90, cien: 100, ciento: 100, doscientos: 200, trescientos: 300, cuatrocientos: 400, quinientos: 500 };
+  function numeroDe(token) {
+    if (token == null) return null;
+    let t = norm(token);
+    if (/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(t)) t = t.replace(/\./g, '').replace(',', '.');
+    else t = t.replace(',', '.');
+    if (/^\d+(\.\d+)?$/.test(t)) return Number(t);
+    // "treinta y cinco", "cuarenta"
+    const parts = t.split(/\s+y\s+|\s+/).filter(Boolean);
+    let total = 0, ok = false;
+    for (const w of parts) { if (NUM[w] != null) { total += NUM[w]; ok = true; } else return null; }
+    return ok ? total : null;
+  }
+  const PAL_NUM = '(?:\\d{1,3}(?:\\.\\d{3})+(?:,\\d+)?|\\d+(?:[.,]\\d+)?|' + Object.keys(NUM).sort((a, b) => b.length - a.length).join('|') + ')(?:\\s+y\\s+(?:' + Object.keys(NUM).join('|') + '))?';
+
+  /** Interpreta fecha relativa. Devuelve {fecha, supuesto?} o null. */
+  function parsearFecha(texto, ahora) {
+    const t = norm(texto), hoy = hoyAR(ahora), dowHoy = dowDe(hoy);
+    if (/\bpasado manana\b/.test(t)) return { fecha: sumarDias(hoy, 2) };
+    if (/\bmanana\b/.test(t) && !/\b(a|de|por) la manana\b/.test(t.replace(/\bmanana\b(?=.*\bmanana\b)/, ''))) {
+      if (/\b(?:para |el dia de )?manana\b(?! a la| de la)/.test(t) || /\bmanana (a|al|por)\b/.test(t)) return { fecha: sumarDias(hoy, 1) };
+    }
+    if (/\bhoy\b/.test(t)) return { fecha: hoy };
+    let m = t.match(/\ben (\w+(?: y \w+)?) dias\b/) || t.match(/\bdentro de (\w+(?: y \w+)?) dias\b/);
+    if (m && numeroDe(m[1]) != null) return { fecha: sumarDias(hoy, numeroDe(m[1])) };
+    if (/\b(dentro de una semana|en una semana)\b/.test(t)) return { fecha: sumarDias(hoy, 7) };
+    m = t.match(/\b(\d{1,2})[\/-](\d{1,2})(?:[\/-](\d{2,4}))?\b/);
+    if (m) {
+      const d = +m[1], mes = +m[2]; let y = m[3] ? +m[3] : partesAR(ahora).y; if (y < 100) y += 2000;
+      let f = iso(y, mes, d); if (!m[3] && f < hoy) f = iso(y + 1, mes, d);
+      return { fecha: f };
+    }
+    m = t.match(new RegExp('\\b(?:el )?(\\d{1,2}|' + Object.keys(NUM).join('|') + ') de (' + MESES.join('|') + ')\\b'));
+    if (m) {
+      const d = numeroDe(m[1]), mes = MESES.indexOf(m[2]) + 1; let y = partesAR(ahora).y; let f = iso(y, mes, d); if (f < hoy) f = iso(y + 1, mes, d);
+      return { fecha: f };
+    }
+    m = t.match(/\b(?:el |este |el proximo |proximo |para el )?(lunes|martes|miercoles|jueves|viernes|sabado|domingo)( que viene| proximo)?\b/);
+    if (m) {
+      const objetivo = DIAS.indexOf(m[1]);
+      let diff = (objetivo - dowHoy + 7) % 7; let supuesto;
+      if (diff === 0) { diff = 7; supuesto = 'Hoy es ' + DIAS_TXT[dowHoy] + ': lo agendé para el de la semana que viene.'; }
+      if (m[2] && diff < 7 && /que viene|proximo/.test(m[2]) && false) diff += 7;
+      return { fecha: sumarDias(hoy, diff), supuesto };
+    }
+    m = t.match(/\bel (\d{1,2})\b(?! de la| hs| horas| millones| mil)/);
+    if (m && +m[1] >= 1 && +m[1] <= 31) {
+      const p = partesAR(ahora); let f = iso(p.y, p.m, +m[1]); if (f < hoy) f = p.m === 12 ? iso(p.y + 1, 1, +m[1]) : iso(p.y, p.m + 1, +m[1]);
+      return { fecha: f };
+    }
+    if (/\b(la semana que viene|la proxima semana)\b/.test(t)) return { fecha: sumarDias(hoy, ((8 - dowHoy) % 7) || 7), supuesto: 'Tomé el lunes de la semana que viene.' };
+    return null;
+  }
+
+  /** Interpreta hora. Devuelve {hora:'HH:MM', supuesto?} o null. */
+  function parsearHora(texto) {
+    const t = norm(texto);
+    if (/\b(al )?mediodia\b/.test(t)) return { hora: '12:00' };
+    let m = t.match(new RegExp('\\b(?:a las|a la|tipo|tipo a las|sobre las|desde las|las) (' + PAL_NUM + ')(?:(?::|\\.|\\s?hs?\\s?)(\\d{2}))?(?: (y media|y cuarto|menos cuarto))?(?: (?:hs|horas|h))?(?: (de la manana|de la tarde|de la noche|am|pm))?'));
+    if (!m) m = t.match(/\b(\d{1,2})(?::(\d{2}))\s*(?:hs|h)?\b()()/);
+    if (!m) m = t.match(/\b(\d{1,2})\s?(?:hs|horas)\b()()()/);
+    if (!m) return null;
+    let h = numeroDe(m[1]); if (h == null || h > 23) return null;
+    let min = m[2] ? +m[2] : 0; let supuesto;
+    if (m[3] === 'y media') min = 30; else if (m[3] === 'y cuarto') min = 15; else if (m[3] === 'menos cuarto') { h -= 1; min = 45; }
+    const franja = m[4] || '';
+    if (/tarde|noche|pm/.test(franja) && h < 12) h += 12;
+    else if (!franja && h >= 1 && h <= 7) { h += 12; supuesto = 'Entendí ' + String(h).padStart(2, '0') + ':' + String(min).padStart(2, '0') + ' (por la tarde).'; }
+    return { hora: String(h).padStart(2, '0') + ':' + String(min).padStart(2, '0'), supuesto };
+  }
+
+  // ───────────── Montos ─────────────
+  /** "40 millones de pesos" → {valor:40000000, moneda:'ARS'}; moneda null si no se dijo. */
+  function parsearMonto(texto) {
+    const t = norm(texto).replace(/u\$s|us\$|u\$d/g, ' usd ');
+    const re = new RegExp('(usd|\\$|ars)?\\s*(' + PAL_NUM + ')(?:\\s*(millones|millon|palos|palo|mil|lucas|luca|k|m)\\b)?(?:\\s*(?:de\\s+)?(pesos|peso|ars|dolares|dolar|usd|verdes|billetes))?', 'g');
+    let best = null, m;
+    while ((m = re.exec(t))) {
+      if (!m[2]) continue;
+      if (/^\s*(km|kms|kilometros)\b/.test(t.slice(m.index + m[0].length)) || /\s(km|kms)$/.test(m[0])) continue;
+      if (/^\s*(km|kms|kilometros)/.test(t.slice(m.index + m[0].length)) || /\s(km|kms)$/.test(m[0])) continue;
+      const base = numeroDe(m[2]); if (base == null) continue;
+      const pre = m[1] || '', mult = m[3] || '', post = m[4] || '';
+      if (!pre && !mult && !post) {
+        // número suelto: solo cuenta si tiene formato de monto (ej. 40.000.000)
+        if (!/^\d{1,3}(\.\d{3})+$/.test(m[2]) && !(base >= 100000)) continue;
+      }
+      if (/^(19|20)\d{2}$/.test(m[2]) && !pre && !mult && !post) continue; // es un año
+      let valor = base;
+      if (/^(millones|millon|palos|palo|m)$/.test(mult)) valor = base * 1e6;
+      else if (/^(mil|lucas|luca|k)$/.test(mult)) valor = base * 1e3;
+      let moneda = null;
+      if (/usd|dolar|verdes|billetes/.test(pre + ' ' + post)) moneda = 'USD';
+      else if (/\$|ars|peso/.test(pre + ' ' + post)) moneda = 'ARS';
+      else if (/palos|lucas|luca/.test(mult)) moneda = 'ARS';
+      const cand = { valor: Math.round(valor), moneda };
+      if (!best || cand.valor > best.valor) best = cand;
+    }
+    return best;
+  }
+
+  // ───────────── Vehículos ─────────────
+  const MODELOS = {
+    Toyota: ['Hilux', 'SW4', 'Corolla Cross', 'Corolla', 'Etios', 'Yaris', 'RAV4', 'Hiace', 'Land Cruiser'],
+    Volkswagen: ['Amarok', 'Saveiro', 'Gol Trend', 'Gol', 'Polo', 'Virtus', 'Vento', 'Taos', 'T-Cross', 'Nivus', 'Tiguan', 'Suran', 'Fox', 'Up'],
+    Ford: ['Ranger', 'Maverick', 'F-150', 'EcoSport', 'Territory', 'Kuga', 'Focus', 'Fiesta', 'Ka', 'Bronco', 'Transit'],
+    Chevrolet: ['S10', 'Montana', 'Onix', 'Prisma', 'Cruze', 'Tracker', 'Spin', 'Equinox', 'Trailblazer', 'Corsa', 'Agile', 'Classic'],
+    Fiat: ['Toro', 'Strada', 'Cronos', 'Argo', 'Mobi', 'Pulse', 'Fastback', 'Fiorino', 'Palio', 'Siena', 'Uno', 'Titano'],
+    Renault: ['Alaskan', 'Oroch', 'Duster', 'Kangoo', 'Sandero Stepway', 'Sandero', 'Logan', 'Kwid', 'Captur', 'Koleos', 'Clio', 'Fluence'],
+    Peugeot: ['Partner', '208', '2008', '3008', '308', '408', '207', 'Expert', 'Boxer'],
+    Nissan: ['Frontier', 'Kicks', 'Versa', 'Sentra', 'March', 'X-Trail'],
+    Jeep: ['Renegade', 'Compass', 'Commander', 'Wrangler', 'Grand Cherokee', 'Gladiator'],
+    RAM: ['1500', '2500', 'Rampage', '700'],
+    Mitsubishi: ['L200', 'Outlander', 'Montero'],
+    Citroen: ['Berlingo', 'C3 Aircross', 'C3', 'C4 Cactus', 'C4', 'Jumper'],
+    Honda: ['HR-V', 'CR-V', 'WR-V', 'Civic', 'City', 'Fit'],
+    Hyundai: ['Tucson', 'Creta', 'Santa Fe', 'HB20', 'H1'],
+    Kia: ['Sportage', 'Seltos', 'Sorento', 'Rio', 'Picanto'],
+    'Mercedes-Benz': ['Sprinter', 'Clase A', 'Clase C', 'GLA', 'Vito'],
+    Iveco: ['Daily'],
+    BAIC: ['BJ40'], Chery: ['Tiggo'], BYD: ['Song', 'Dolphin', 'Yuan'], Haval: ['Jolion', 'H6'], 'Great Wall': ['Poer', 'Wingle'], JAC: ['T8'], Suzuki: ['Jimny', 'Vitara', 'Swift'], Audi: ['A3', 'A4', 'Q3', 'Q5'], BMW: ['X1', 'X3', 'Serie 3'],
+  };
+  const ALIAS_MARCA = { vw: 'Volkswagen', volkswagen: 'Volkswagen', volks: 'Volkswagen', chevy: 'Chevrolet', chevrolet: 'Chevrolet', mercedes: 'Mercedes-Benz', 'mercedes benz': 'Mercedes-Benz', citroen: 'Citroen', ram: 'RAM', dodge: 'RAM' };
+  const ALIAS_MODELO = { 'sw 4': 'SW4', 's 10': 'S10', 's-10': 'S10', 'l 200': 'L200', 'eco sport': 'EcoSport', 'ecosport': 'EcoSport', 'hr v': 'HR-V', 'hrv': 'HR-V', 'crv': 'CR-V', 'cr v': 'CR-V', 'tcross': 'T-Cross', 't cross': 'T-Cross', 'f150': 'F-150', 'f 150': 'F-150', 'stepway': 'Sandero Stepway', 'hylux': 'Hilux', 'hailux': 'Hilux', 'amarock': 'Amarok' };
+  const INDICE = [];
+  for (const [marca, modelos] of Object.entries(MODELOS)) for (const modelo of modelos) INDICE.push({ marca, modelo, clave: norm(modelo) });
+  INDICE.sort((a, b) => b.clave.length - a.clave.length);
+  const escapar = s => s.replace(/[.*+?^${}()|[\]\\-]/g, '\\$&');
+
+  /** Detecta marca/modelo/versión/año/km/transmisión en un fragmento. */
+  function detectarVehiculo(fragmento) {
+    let t = ' ' + norm(fragmento).replace(/[^\p{L}\p{N}\s.-]/gu, ' ') + ' ';
+    for (const [a, b] of Object.entries(ALIAS_MODELO)) t = t.replace(new RegExp('\\b' + escapar(a) + '\\b', 'g'), norm(b));
+    const r = {};
+    for (const it of INDICE) {
+      if (new RegExp('(^|\\s)' + escapar(it.clave) + '(\\s|$)').test(t)) { r.marca = it.marca; r.modelo = it.modelo; break; }
+    }
+    if (!r.marca) {
+      for (const [a, b] of Object.entries(ALIAS_MARCA)) if (new RegExp('\\b' + escapar(a) + '\\b').test(t)) { r.marca = b; break; }
+      if (!r.marca) for (const marca of Object.keys(MODELOS)) if (new RegExp('\\b' + escapar(norm(marca)) + '\\b').test(t)) { r.marca = marca; break; }
+    }
+    if (/\b(automatica|automatico|aut|at|caja automatica|cvt|dsg)\b/.test(t)) r.transmision = 'Automática';
+    else if (/\b(manual|mt|caja manual)\b/.test(t)) r.transmision = 'Manual';
+    if (/\b(diesel|gasoil|tdi|td|turbo diesel)\b/.test(t)) r.combustible = 'Diésel';
+    else if (/\bnafta\b/.test(t)) r.combustible = 'Nafta';
+    else if (/\bgnc\b/.test(t)) r.combustible = 'GNC';
+    if (/\b4x4\b/.test(t)) r.traccion = '4x4';
+    const vers = t.match(/\b(srx|srv|sr|dx|gr-sport|gr sport|highline|comfortline|trendline|v6|extreme|xlt|xls|limited|ltz|lt|high country|volcano|ranch|freedom|endurance|intense|zen|life|iconic|allure|feline|gt|titanium)\b/);
+    if (vers) r.version = vers[1].toUpperCase();
+    const anio = t.match(/\b(?:modelo |del |ano |año )?((?:19[89]\d|20[0-3]\d))\b(?:\s*(en adelante|para arriba|o mas nuevo|o superior))?/);
+    if (anio) { r.anio = +anio[1]; if (anio[2]) r.anio_min = +anio[1]; }
+    const desde = t.match(/\b(?:desde|a partir del?|mayor a)\s+(?:el\s+)?((?:19|20)\d{2})\b/);
+    if (desde) { r.anio_min = +desde[1]; }
+    const km = t.match(/\b(\d{1,3}(?:[.\s]\d{3})+|\d+(?:[.,]\d+)?\s*mil)\s*(?:km|kms|kilometros)\b/);
+    if (km) r.kilometraje = /mil/.test(km[1]) ? Math.round(parseFloat(km[1].replace(',', '.')) * 1000) : +km[1].replace(/[.\s]/g, '');
+    if (/\b(pick ?up|camioneta|chata)\b/.test(t)) r.carroceria = 'Pick-up';
+    else if (/\b(suv)\b/.test(t)) r.carroceria = 'SUV';
+    else if (/\bsedan\b/.test(t)) r.carroceria = 'Sedán';
+    if (!r.carroceria && r.modelo && ['Hilux', 'Amarok', 'Ranger', 'S10', 'Frontier', 'Alaskan', 'Toro', 'Strada', 'Saveiro', 'Oroch', 'L200', 'Maverick', 'Montana', 'F-150', 'Titano', 'Poer', 'Gladiator', 'Rampage', '1500', '2500'].includes(r.modelo)) r.carroceria = 'Pick-up';
+    return r;
+  }
+  const describirVehiculo = v => [v.marca, v.modelo, v.version, v.anio, v.transmision && v.transmision.toLowerCase()].filter(Boolean).join(' ');
+
+  // ───────────── Teléfonos ─────────────
+  /** Igual que public.normalizar_telefono en SQL. */
+  function normalizarTelefono(t) {
+    if (!t) return null;
+    let d = String(t).replace(/\D/g, '');
+    if (!d) return null;
+    if (d.startsWith('00')) d = d.slice(2);
+    if (d.startsWith('54')) d = d.slice(2);
+    if (d.startsWith('9') && d.length === 11) d = d.slice(1);
+    if (d.startsWith('0')) d = d.slice(1);
+    if (d.length === 12 && d.substr(3, 2) === '15') d = d.slice(0, 3) + d.slice(5);
+    else if (d.length === 12 && d.substr(4, 2) === '15') d = d.slice(0, 4) + d.slice(6);
+    else if (d.length === 12 && d.substr(2, 2) === '15') d = d.slice(0, 2) + d.slice(4);
+    if (d.length === 10) return '+549' + d;
+    return '+' + d;
+  }
+
+  // ───────────── Localidades ─────────────
+  const LOCALIDADES = { 'Puerto San Julián': 0, 'Comandante Luis Piedra Buena': 125, 'Puerto Santa Cruz': 160, 'Gobernador Gregores': 230, 'Puerto Deseado': 290, 'Pico Truncado': 330, 'Caleta Olivia': 360, 'Río Gallegos': 360, 'Las Heras': 390, 'El Calafate': 420, 'Comodoro Rivadavia': 440, 'Perito Moreno': 560, 'Los Antiguos': 620, 'Río Turbio': 620, 'Trelew': 800, 'Puerto Madryn': 860, 'Bahía Blanca': 1600, 'Neuquén': 1300, 'Córdoba': 2000, 'Rosario': 2100, 'Buenos Aires': 2250, 'Mendoza': 2100 };
+  const ALIAS_LOC = { 'san julian': 'Puerto San Julián', 'puerto san julian': 'Puerto San Julián', 'piedra buena': 'Comandante Luis Piedra Buena', 'piedrabuena': 'Comandante Luis Piedra Buena', 'caleta': 'Caleta Olivia', 'gallegos': 'Río Gallegos', 'comodoro': 'Comodoro Rivadavia', 'deseado': 'Puerto Deseado', 'truncado': 'Pico Truncado', 'calafate': 'El Calafate', 'gregores': 'Gobernador Gregores', 'capital': 'Buenos Aires', 'caba': 'Buenos Aires', 'bs as': 'Buenos Aires', 'buenos aires': 'Buenos Aires' };
+  function detectarLocalidad(texto) {
+    const t = ' ' + norm(texto) + ' ';
+    const keys = [...Object.keys(LOCALIDADES).map(k => [norm(k), k]), ...Object.entries(ALIAS_LOC)].sort((a, b) => b[0].length - a[0].length);
+    for (const [k, v] of keys) if (t.includes(' ' + k + ' ') || t.includes(' ' + k + ',') || t.includes(' ' + k + '.')) return v;
+    return null;
+  }
+  const distanciaKm = loc => (loc && LOCALIDADES[loc] != null ? LOCALIDADES[loc] : null);
+
+  // ───────────── Intérprete de comandos ─────────────
+  const VERBO_ALTA = /\b(anota|anotame|anote|registra|registrame|carga|cargame|guarda|guardame|agenda|agendame|agrega|agregame|suma|sumame|nuevo cliente|nueva clienta|alta de)\b/;
+  function extraerNombre(original) {
+    const pats = [
+      /(?:anot[aá]|anotame|registr[aá]|carg[aá]|guard[aá]|agend[aá]|agreg[aá]|sum[aá])(?:me)?\s+(?:a\s+|al\s+cliente\s+|a\s+la\s+clienta\s+|al\s+|el\s+cliente\s+|la\s+clienta\s+|como\s+cliente\s+a\s+)?((?:[A-ZÁÉÍÓÚÑ][a-záéíóúñü']+)(?:\s+(?:de\s+la\s+|del\s+|de\s+)?[A-ZÁÉÍÓÚÑ][a-záéíóúñü']+){0,3})/,
+      /(?:cliente|clienta|se llama|nombre(?: es)?:?)\s+((?:[A-ZÁÉÍÓÚÑ][a-záéíóúñü']+)(?:\s+[A-ZÁÉÍÓÚÑ][a-záéíóúñü']+){0,3})/,
+      /(?:anot[aá]|anotame|registr[aá]|carg[aá]|guard[aá]|agend[aá])(?:me)?\s+(?:a\s+)?([a-záéíóúñ]+(?:\s+[a-záéíóúñ]+)?)(?=[.,]|\s+(?:busca|quiere|tiene|de|que|su|y)\b)/i,
+    ];
+    const NO_NOMBRE = /^(una?|el|la|que|para|llamar|llamada|visita|nota|recordatorio|tarea|cliente|clienta|hoy|manana|mañana)$/i;
+    for (const re of pats) {
+      const m = original.match(re);
+      if (m) {
+        const palabras = m[1].split(/\s+/).filter(w => !NO_NOMBRE.test(w));
+        // corta en palabras que son vehículos o verbos
+        const out = [];
+        const resto = palabras.join(' ').match(/^(.*?)\s+de\s+(.+)$/);
+        if (resto && detectarLocalidad(resto[2])) palabras.splice(0, palabras.length, ...resto[1].split(' '));
+        for (const w of palabras) { if (detectarVehiculo(w).marca || /^(busca|quiere|tiene)$/i.test(w)) break; out.push(w); }
+        if (out.length) return cap(out.join(' '));
+      }
+    }
+    return null;
+  }
+  function extraerTelefono(original) {
+    const m = original.match(/(?:tel[eé]fono|cel(?:ular)?|whats?app|wsp|wpp|n[uú]mero|contacto)\D{0,15}(\+?\d[\d\s\-().]{7,18}\d)/i) || original.match(/(\+?\b\d[\d\s\-().]{8,18}\d)\b/);
+    if (!m) return null;
+    const digits = m[1].replace(/\D/g, '');
+    if (digits.length < 8 || /^(19|20)\d{2}$/.test(digits) || /^\d{1,3}(\.\d{3})+$/.test(m[1].trim())) return null;
+    return m[1].trim();
+  }
+  function fragmentos(texto) {
+    // separa en cláusulas por puntuación y conectores
+    return texto.split(/[.;]|,\s*|\s+y\s+(?=(?:tiene|su|quiere|que|el|la|lo|le|busca|necesita|vive|es de|paga|entrega|ofrece|pide|anda|me)\b)/i).map(s => s.trim()).filter(Boolean);
+  }
+
+  function interpretar(texto, ctx = {}) {
+    const original = String(texto || '').trim();
+    const t = norm(original);
+    const ahora = ctx.ahora || new Date();
+    const r = { tipo: 'desconocido', acciones: {}, aclaraciones: [], supuestos: [], texto: original };
+    if (!t) return r;
+
+    // Consultas (no modifican datos)
+    if (/^(que|cuant[oa]s?|hay|tenemos|quedan?|mostrame|decime|cual(es)?|como|donde)\b/.test(t) || /\?$/.test(original)) {
+      if (/\b(como (vamos|venimos|estamos|va el mes|viene el mes)|cuanto (vendimos|facturamos|ganamos)|resultados?|facturacion|ganancia|rentabilidad|ventas del mes)\b/.test(t)) {
+        r.tipo = 'consulta_resultados'; r.periodo = /\b(ano|año)\b/.test(t) ? 'anio' : 'mes'; return r;
+      }
+      if (/\b(agenda|tengo hoy|tengo manana|tengo para|tengo esta semana|que hay hoy|que hay para|visitas|entregas|llamadas)\b/.test(t)) {
+        r.tipo = 'consulta_agenda'; r.rango = /semana/.test(t) ? 'semana' : /\bmanana\b/.test(t) ? 'manana' : 'hoy'; return r;
+      }
+      if (/\b(seguimientos?|a quien (tengo que )?llamar|pendientes|atrasad)/.test(t)) { r.tipo = 'consulta_seguimientos'; return r; }
+      if (/\b(stock|tenemos|hay|quedan?|disponibles?|unidades|camionetas|autos)\b/.test(t)) {
+        r.tipo = 'consulta_stock'; r.filtro = detectarVehiculo(original); return r;
+      }
+      if (/\b(oportunidad|compra|comprar)\b/.test(t)) { r.tipo = 'consulta_oportunidades'; return r; }
+    }
+
+    // Completar tarea
+    if (/\b(ya (lo |la )?(llame|hable|visite|entregue|hice)|marca(la|lo)? como (hech|realizad|completad)|completa la tarea|termine (con|la))\b/.test(t)) {
+      r.tipo = 'completar_tarea'; r.cliente = extraerNombre(original.replace(/^.*?\b(a|con)\s+(?=[A-ZÁÉÍÓÚ])/, 'anotá a ')) || (original.match(/\b(?:a|con)\s+([A-ZÁÉÍÓÚÑ][\wáéíóúñ]+(?:\s+[A-ZÁÉÍÓÚÑ][\wáéíóúñ]+)?)/) || [])[1] || null;
+      if (!r.cliente) r.aclaraciones.push({ campo: 'cliente', pregunta: '¿Qué tarea o con qué cliente?' });
+      return r;
+    }
+
+    // Nota
+    let mNota = original.match(/(?:agreg[aá]|anot[aá]|sum[aá])(?:le)?\s+(?:una\s+)?nota\s+(?:a|para|en(?:\s+la\s+ficha\s+de)?)\s+([A-ZÁÉÍÓÚÑ][\wáéíóúñ]+(?:\s+[A-ZÁÉÍÓÚÑ][\wáéíóúñ]+){0,2})\s*[:,-]?\s*(.+)$/i);
+    if (mNota) { r.tipo = 'registrar'; r.acciones = { cliente: { nombre: cap(mNota[1]) }, nota: mNota[2].trim() }; r.resumen = 'Nota para ' + cap(mNota[1]); return r; }
+
+    // Registro de cliente / búsqueda / permuta / agenda
+    const a = {};
+    const nombre = extraerNombre(original);
+    const tel = extraerTelefono(original);
+    const loc = (original.match(/\b(?:es de|vive en|est[aá] en|desde)\s+([A-ZÁÉÍÓÚ][\wáéíóú]+(?:\s+[A-ZÁÉÍÓÚ][\wáéíóú]+){0,3})/) || [])[1];
+    if (nombre || tel || VERBO_ALTA.test(t)) {
+      a.cliente = {};
+      if (nombre) a.cliente.nombre = nombre;
+      if (tel) a.cliente.telefono = tel;
+      const primera = fragmentos(original)[0] || '';
+      const localidad = detectarLocalidad(loc || '') || (loc ? cap(loc) : null) || (/\bde\s/i.test(primera) && !detectarVehiculo(primera).modelo ? detectarLocalidad(primera.replace(/^.*?\bde\s+/i, '')) : null);
+      if (localidad) a.cliente.localidad = localidad;
+    }
+    const partes = fragmentos(original);
+    let busqueda = null, permuta = null;
+    for (const p of partes) {
+      const pn = norm(p);
+      if (/\b(para entregar|en parte de pago|como parte de pago|en permuta|permuta|entrega como|la entrega|lo entrega|deja|para dar)\b/.test(pn) || /\btiene una?\b/.test(pn)) {
+        const v = detectarVehiculo(p);
+        if (v.marca || v.modelo) {
+          permuta = { ...(permuta || {}), marca: v.marca, modelo: v.modelo, version: v.version, anio: v.anio, kilometraje: v.kilometraje };
+          const mv = /pretende|quiere por ella|pide/.test(pn) ? parsearMonto(p) : null;
+          if (mv) { permuta.valor_pretendido = mv.valor; permuta.moneda = mv.moneda || undefined; }
+          continue;
+        }
+      }
+      if (/\b(busca|buscando|anda buscando|quiere(?! que)|le interesa|interesad[oa]|necesita una?|pregunto por|consulta por)\b/.test(pn)) {
+        const v = detectarVehiculo(p);
+        if (v.marca || v.modelo || v.carroceria) {
+          busqueda = { ...(busqueda || {}), ...v };
+          const m = pn.match(/\b(?:hasta|menos de|no mas de)\s+(\d{1,3}(?:[.\s]\d{3})+|\d+\s*mil)\s*(?:km|kms)\b/);
+          if (m) busqueda.km_max = /mil/.test(m[1]) ? parseInt(m[1]) * 1000 : +m[1].replace(/\D/g, '');
+          delete busqueda.kilometraje;
+          if (busqueda.anio && !busqueda.anio_min) { busqueda.anio_min = busqueda.anio; } delete busqueda.anio;
+        }
+      }
+    }
+    // presupuesto
+    const segPres = partes.find(p => /presupuesto|tiene hasta|puede (gastar|poner|pagar)|cuenta con|hasta \$|hasta u|maximo|tope/i.test(norm(p))) || (busqueda ? partes.find(p => parsearMonto(p) && !/pretende|pide por/.test(norm(p))) : null);
+    if (segPres) {
+      const m = parsearMonto(segPres);
+      if (m) {
+        busqueda = busqueda || {};
+        busqueda.presupuesto = m.valor;
+        if (m.moneda) busqueda.moneda = m.moneda;
+        else if (m.valor >= 1000000) { busqueda.moneda = 'ARS'; r.supuestos.push('Tomé el presupuesto en pesos.'); }
+        else r.aclaraciones.push({ campo: 'moneda', pregunta: '¿El presupuesto de ' + m.valor.toLocaleString('es-AR') + ' es en pesos o en dólares?', opciones: ['ARS', 'USD'] });
+      }
+    }
+    if (/\bfinanciaci|financiad|en cuotas|credito|prendario\b/.test(t)) (busqueda = busqueda || {}).financiacion = !/\bsin financ|no necesita financ/.test(t);
+    else if (/\b(de contado|al contado|efectivo)\b/.test(t)) (busqueda = busqueda || {}).financiacion = false;
+    if (busqueda) {
+      if (a.cliente && a.cliente.localidad) busqueda.ciudad = a.cliente.localidad;
+      busqueda.interes = describirVehiculo({ marca: busqueda.marca, modelo: busqueda.modelo, version: busqueda.version, transmision: busqueda.transmision }) + (busqueda.anio_min ? ' desde ' + busqueda.anio_min : '') || busqueda.carroceria || 'Vehículo';
+      a.busqueda = busqueda;
+    }
+    if (permuta) a.permuta = permuta;
+
+    // agenda
+    const tareas = [];
+    const reTarea = [
+      ['llamada', /\b(llam(e|a|ar|alo|ala|arlo|arla|enlo)|que lo llame|que la llame|llamado|llamada|lo llamo|la llamo)\b/],
+      ['visita', /\b(visita|viene a ver|pasa por la agencia|venga|vendra|viene el|viene a la agencia|lo espero|la espero|turno para ver|test drive|prueba de manejo)\b/],
+      ['entrega', /\b(entrega de la unidad|entrega del auto|entrega de la camioneta|agenda la entrega|entregarle|la entrega es|entrega el)\b/],
+      ['mensaje', /\b(escribile|escribirle|mandale|mandarle|enviale|whatsapp(e|ea)?le|mensaje)\b/],
+      ['recordatorio', /\b(recordame|recorda(me|rme)|recordatorio|avisame)\b/],
+    ];
+    for (const [tipo, re] of reTarea) {
+      const frag = partes.find(p => re.test(norm(p)));
+      if (!frag) continue;
+      if (tipo === 'entrega' && permuta && /para entregar/.test(norm(frag))) continue;
+      const idx = partes.indexOf(frag);
+      const contexto = [frag, partes[idx + 1] || ''].join(' ');
+      const f = parsearFecha(contexto, ahora) || parsearFecha(original, ahora);
+      const h = parsearHora(contexto) || parsearHora(original);
+      const quien = (a.cliente && a.cliente.nombre) || 'cliente';
+      const verbo = { llamada: 'Llamar a ', visita: 'Visita de ', entrega: 'Entrega a ', mensaje: 'Escribir a ', recordatorio: 'Recordatorio: ' }[tipo];
+      const tarea = { tipo, detalle: tipo === 'recordatorio' ? 'Recordatorio: ' + frag.replace(/^.*?(recordame|record[aá]rme|avisame)\s*/i, '') : verbo + quien + (busqueda && busqueda.modelo && tipo !== 'entrega' ? ' (' + busqueda.modelo + ')' : '') };
+      if (f) { tarea.fecha = f.fecha; if (f.supuesto) r.supuestos.push(f.supuesto); }
+      else r.aclaraciones.push({ campo: 'fecha', pregunta: '¿Qué día ' + { llamada: 'lo llamo', visita: 'es la visita', entrega: 'es la entrega', mensaje: 'le escribo', recordatorio: 'te lo recuerdo' }[tipo] + '?' });
+      if (h) { tarea.hora = h.hora; if (h.supuesto) r.supuestos.push(h.supuesto); }
+      else if (tipo !== 'recordatorio' && f) r.supuestos.push('Sin horario: queda para todo el día.');
+      if (f && f.fecha === hoyAR(ahora) && h) {
+        const p = partesAR(ahora); if (h.hora < String(p.h).padStart(2, '0') + ':' + String(p.min).padStart(2, '0')) r.aclaraciones.push({ campo: 'hora', pregunta: 'Las ' + h.hora + ' de hoy ya pasaron. ¿Para cuándo lo agendo?' });
+      }
+      tareas.push(tarea);
+    }
+    if (tareas.length) a.tareas = tareas;
+
+    if (a.cliente || a.busqueda || a.permuta || a.tareas) {
+      r.tipo = 'registrar'; r.acciones = a;
+      if (a.cliente && !a.cliente.nombre && !a.cliente.telefono) r.aclaraciones.push({ campo: 'cliente', pregunta: '¿Cómo se llama el cliente?' });
+      if (!a.cliente && (a.busqueda || a.permuta || a.tareas)) r.aclaraciones.push({ campo: 'cliente', pregunta: '¿Para qué cliente es?' });
+      if (a.busqueda && !a.busqueda.modelo && !a.busqueda.marca && !a.busqueda.carroceria) r.aclaraciones.push({ campo: 'busqueda', pregunta: '¿Qué vehículo busca?' });
+      if (a.cliente && !a.cliente.telefono) r.sugerencias = ['Falta el teléfono: podés dictarlo o cargarlo en la ficha.'];
+      r.resumen = resumirAcciones(a);
+    }
+    return r;
+  }
+
+  function fmtMonto(v, moneda) {
+    if (v == null || v === '') return '';
+    return (moneda === 'USD' ? 'US$ ' : '$ ') + Number(v).toLocaleString('es-AR', { maximumFractionDigits: 0 });
+  }
+  function resumirAcciones(a) {
+    const out = [];
+    if (a.cliente) out.push('Cliente: ' + (a.cliente.nombre || a.cliente.telefono || '—') + (a.cliente.telefono && a.cliente.nombre ? ' · ' + a.cliente.telefono : '') + (a.cliente.localidad ? ' · ' + a.cliente.localidad : ''));
+    if (a.busqueda) out.push('Busca: ' + (a.busqueda.interes || '—') + (a.busqueda.presupuesto ? ' · presupuesto ' + fmtMonto(a.busqueda.presupuesto, a.busqueda.moneda) : '') + (a.busqueda.financiacion ? ' · con financiación' : ''));
+    if (a.permuta) out.push('Permuta: ' + describirVehiculo(a.permuta) + (a.permuta.kilometraje ? ' · ' + a.permuta.kilometraje.toLocaleString('es-AR') + ' km' : ''));
+    for (const t of a.tareas || []) out.push((t.detalle || t.tipo) + (t.fecha ? ' · ' + fechaLarga(t.fecha, t.hora) : ' · sin fecha'));
+    if (a.nota) out.push('Nota: ' + a.nota);
+    return out;
+  }
+
+  /** Busca clientes compatibles localmente (vista previa; la decisión final la toma el servidor). */
+  function buscarClientes(clientes, { nombre, telefono }) {
+    const tn = normalizarTelefono(telefono);
+    if (tn) { const porTel = clientes.filter(c => normalizarTelefono(c.whatsapp || c.telefono) === tn); if (porTel.length) return porTel; }
+    if (!nombre) return [];
+    const n = norm(nombre);
+    return clientes.filter(c => norm(c.nombre) === n);
+  }
+
+  // ───────────── Oportunidades de compra ─────────────
+  function normalizarUrl(url) {
+    if (!url) return null;
+    try {
+      const u = new URL(String(url).trim());
+      const ml = (u.hostname + u.pathname).match(/MLA-?(\d{6,})/i);
+      if (ml) return 'mercadolibre:MLA' + ml[1];
+      return (u.hostname.replace(/^www\./, '') + u.pathname.replace(/\/+$/, '')).toLowerCase();
+    } catch (e) { return null; }
+  }
+  function origenDeUrl(url) {
+    const n = normalizarUrl(url) || '';
+    if (n.startsWith('mercadolibre:')) return 'MercadoLibre';
+    if (/facebook\.com/.test(n)) return 'Facebook Marketplace';
+    if (/kavak/.test(n)) return 'Kavak';
+    if (/autocosmos/.test(n)) return 'Autocosmos';
+    if (/deruedas|demotores/.test(n)) return n.split('.')[0];
+    return n ? n.split('/')[0] : 'manual';
+  }
+  /** Lee datos del aviso desde la URL y/o el texto pegado. Todo lo leído queda como "publicado". */
+  function parsearAviso(url, texto = '') {
+    let slug = '';
+    try { const u = new URL(url); slug = decodeURIComponent(u.pathname).replace(/MLA-?\d+/i, ' ').replace(/[-_/]+/g, ' ').replace(/\bjm\b/i, ' '); } catch (e) {}
+    const fuente = slug + ' ' + texto;
+    const v = detectarVehiculo(fuente);
+    const tn = norm(texto);
+    const precio = parsearMonto(texto.replace(/\b(19|20)\d{2}\b/g, ' '));
+    const km = tn.match(/(\d{1,3}(?:\.\d{3})+|\d{4,6})\s*km/);
+    const loc = detectarLocalidad(texto);
+    const datos = { ...v };
+    if (km) datos.kilometraje = +km[1].replace(/\./g, '');
+    if (precio) { datos.precio = precio.valor; datos.moneda = precio.moneda || (precio.valor < 200000 ? 'USD' : 'ARS'); }
+    if (loc) { datos.ubicacion = loc; datos.distancia_km = distanciaKm(loc); }
+    const calidad = {};
+    for (const k of ['marca', 'modelo', 'version', 'anio', 'kilometraje', 'transmision', 'precio', 'ubicacion']) if (datos[k] != null) calidad[k] = 'publicado';
+    if (datos.distancia_km != null) calidad.distancia_km = 'estimado';
+    if (precio && !precio.moneda) calidad.moneda = 'estimado';
+    return { url, url_normalizada: normalizarUrl(url), origen: origenDeUrl(url), ...datos, calidad_datos: calidad };
+  }
+  function posibleDuplicado(op, existentes) {
+    const u = op.url_normalizada || normalizarUrl(op.url);
+    for (const e of existentes) {
+      if (e.id === op.id) continue;
+      if (u && e.url_normalizada === u) return { id: e.id, motivo: 'Mismo aviso (misma URL)' };
+      if (op.marca && op.modelo && op.anio && e.modelo === op.modelo && e.marca === op.marca && +e.anio === +op.anio) {
+        const kmOk = op.kilometraje && e.kilometraje && Math.abs(op.kilometraje - e.kilometraje) / Math.max(op.kilometraje, 1) < 0.03;
+        const precioOk = op.precio && e.precio && op.moneda === e.moneda && Math.abs(op.precio - e.precio) / op.precio < 0.12;
+        if (kmOk && (precioOk || (op.ubicacion && op.ubicacion === e.ubicacion))) return { id: e.id, motivo: 'Mismo vehículo publicado en otro sitio (mismo año y km similares)' };
+      }
+    }
+    return null;
+  }
+  function bajaDePrecio(historial, precioNuevo) {
+    const prev = (historial || []).filter(h => h && h.precio).slice(-1)[0];
+    if (!prev || !precioNuevo || precioNuevo >= prev.precio) return null;
+    return { anterior: prev.precio, nuevo: precioNuevo, pct: Math.round((1 - precioNuevo / prev.precio) * 1000) / 10 };
+  }
+  const aARS = (v, moneda, tc) => (v == null ? null : moneda === 'USD' ? (tc ? v * tc : null) : v);
+  const percentil = (arr, p) => { if (!arr.length) return null; const s = [...arr].sort((a, b) => a - b); const i = (s.length - 1) * p; const lo = Math.floor(i), hi = Math.ceil(i); return s[lo] + (s[hi] - s[lo]) * (i - lo); };
+
+  /**
+   * Costo de llegada a Puerto San Julián, margen por escenario y precio máximo de compra.
+   * Cada valor indica su tipo: publicado | confirmado | estimado | configurado.
+   */
+  function calcularCompra(op, params = {}, comparables = [], tc = null) {
+    const p = Object.assign({ traslado_ars_por_km: 1800, acondicionamiento_ars: 450000, gestoria_ars: 350000, otros_ars: 0, margen_objetivo_pct: 12 }, params);
+    const faltan = [];
+    const precio = aARS(op.precio, op.moneda, tc);
+    if (precio == null) faltan.push(op.precio == null ? 'precio del aviso' : 'cotización del dólar');
+    const dist = op.distancia_km != null ? op.distancia_km : distanciaKm(op.ubicacion);
+    const traslado = dist != null ? Math.round(dist * p.traslado_ars_por_km) : null;
+    if (traslado == null) faltan.push('ubicación (para calcular traslado)');
+    const gastos = { traslado: { valor: traslado, tipo: op.costo_traslado_confirmado ? 'confirmado' : 'estimado', nota: dist != null ? dist + ' km × ' + fmtMonto(p.traslado_ars_por_km, 'ARS') : 'sin ubicación' },
+      acondicionamiento: { valor: p.acondicionamiento_ars, tipo: 'configurado' }, gestoria: { valor: p.gestoria_ars, tipo: 'configurado' }, otros: { valor: p.otros_ars, tipo: 'configurado' } };
+    const totalGastos = Object.values(gastos).reduce((s, g) => s + (g.valor || 0), 0);
+    const costoTotal = precio != null ? precio + totalGastos : null;
+    const vals = comparables.map(c => aARS(c.precio, c.moneda, tc)).filter(v => v != null && v > 0);
+    const escenarios = vals.length ? { pesimista: percentil(vals, 0.25), base: percentil(vals, 0.5), optimista: percentil(vals, 0.75) } : null;
+    if (!escenarios) faltan.push('comparables de venta');
+    const margen = escenarios && costoTotal != null ? Object.fromEntries(Object.entries(escenarios).map(([k, v]) => [k, { venta: Math.round(v), margen: Math.round(v - costoTotal), pct: Math.round((v - costoTotal) / costoTotal * 1000) / 10 }])) : null;
+    const precioMaximo = escenarios ? Math.round(escenarios.base / (1 + p.margen_objetivo_pct / 100) - totalGastos) : null;
+    return {
+      moneda: 'ARS', tc, precio_aviso_ars: precio != null ? Math.round(precio) : null, gastos, total_gastos: totalGastos,
+      costo_total: costoTotal != null ? Math.round(costoTotal) : null, escenarios: margen, precio_maximo_compra: precioMaximo,
+      margen_objetivo_pct: p.margen_objetivo_pct, comparables_usados: comparables.length, faltan,
+      conviene: precioMaximo != null && precio != null ? precio <= precioMaximo : null, calculado_at: new Date().toISOString(),
+    };
+  }
+
+  /** Cruza una oportunidad con búsquedas activas. Devuelve coincidencias explicadas. */
+  function coincidencias(op, { leads = [], clientes = [], vehiculos = [], tc = null, calculo = null } = {}) {
+    const out = [];
+    const costo = calculo && calculo.costo_total;
+    for (const l of leads) {
+      if (l.activa === false || ['Venta', 'Perdido', 'Cerrado'].includes(l.etapa)) continue;
+      const lv = l.modelo || l.marca ? l : detectarVehiculo(l.interes || '');
+      const razones = [], faltan = [];
+      let score = 0;
+      if (lv.modelo) { if (norm(lv.modelo) !== norm(op.modelo)) continue; score += 50; razones.push('Busca ' + lv.modelo); }
+      else if (lv.marca) { if (norm(lv.marca) !== norm(op.marca)) continue; score += 25; razones.push('Busca ' + lv.marca); }
+      else if (lv.carroceria) { if (lv.carroceria !== detectarVehiculo((op.marca || '') + ' ' + (op.modelo || '')).carroceria) continue; score += 15; razones.push('Busca ' + lv.carroceria); }
+      else continue;
+      if (l.transmision) { if (!op.transmision) faltan.push('confirmar transmisión (' + l.transmision.toLowerCase() + ')'); else if (op.transmision === l.transmision) { score += 15; razones.push('Transmisión ' + l.transmision.toLowerCase()); } else { score -= 40; razones.push('⚠ Transmisión distinta'); } }
+      if (l.anio_min) { if (!op.anio) faltan.push('confirmar año'); else if (op.anio >= l.anio_min) { score += 10; razones.push('Año ' + op.anio + ' ≥ ' + l.anio_min); } else { score -= 20; razones.push('⚠ Más viejo que lo pedido (' + l.anio_min + ')'); } }
+      if (l.km_max) { if (!op.kilometraje) faltan.push('confirmar kilometraje'); else if (op.kilometraje <= l.km_max) score += 5; else { score -= 10; razones.push('⚠ Más km que lo pedido'); } }
+      if (l.presupuesto) {
+        const pres = aARS(+l.presupuesto, l.moneda || 'ARS', tc);
+        const ref = costo != null ? costo * 1.1 : aARS(op.precio, op.moneda, tc);
+        if (pres != null && ref != null) {
+          if (pres >= ref) { score += 20; razones.push('Presupuesto ' + fmtMonto(l.presupuesto, l.moneda) + ' alcanza'); }
+          else if (pres >= ref * 0.8) { score += 5; razones.push('Presupuesto ajustado (' + fmtMonto(l.presupuesto, l.moneda) + ')'); }
+          else { score -= 10; razones.push('⚠ Presupuesto bajo (' + fmtMonto(l.presupuesto, l.moneda) + ')'); }
+        } else faltan.push('cotización del dólar para comparar presupuesto');
+      }
+      if (l.permuta) razones.push('Ofrece permuta: ' + describirVehiculo(l.permuta));
+      if (l.financiacion) faltan.push('ver financiación');
+      const cli = clientes.find(c => c.id === l.cliente_id);
+      out.push({ lead_id: l.id, cliente_id: l.cliente_id, cliente: cli ? cli.nombre : 'Cliente', telefono: cli && (cli.whatsapp || cli.telefono), score, razones, faltan });
+    }
+    out.sort((a, b) => b.score - a.score);
+    const enStock = vehiculos.filter(v => v.estado !== 'Vendido' && norm(v.modelo) === norm(op.modelo));
+    const vendidos = vehiculos.filter(v => v.estado === 'Vendido' && norm(v.modelo) === norm(op.modelo));
+    return { clientes: out.filter(x => x.score > 0), stock_mismo_modelo: enStock.length, vendidos_mismo_modelo: vendidos.length };
+  }
+
+  /** Alertas operativas calculadas sobre los datos cargados (sin duplicar: cada una tiene clave única). */
+  function alertasOperativas({ vehiculos = [], tareas = [], consultas = [], params = {}, ahora } = {}) {
+    const hoy = hoyAR(ahora), out = [];
+    const diasStock = (params.stock && params.stock.dias_alerta) || 60;
+    for (const v of vehiculos) {
+      if (v.estado === 'Disponible' && v.fecha_ingreso) {
+        const dias = Math.round((new Date(hoy) - new Date(v.fecha_ingreso)) / 864e5);
+        if (dias >= diasStock) out.push({ tipo: 'stock_demorado', prioridad: 'normal', titulo: describirVehiculo(v) + ' lleva ' + dias + ' días en stock', detalle: 'Supera los ' + diasStock + ' días definidos. Revisá precio y publicación.', entidad: 'vehiculos', entidad_id: v.id, clave_unica: 'stock:' + v.id + ':' + diasStock });
+      }
+      if (v.estado === 'Reservado' && v.reserva_vence) {
+        const dias = Math.round((new Date(v.reserva_vence) - new Date(hoy)) / 864e5);
+        if (dias <= ((params.reservas && params.reservas.avisar_dias_antes) || 2)) out.push({ tipo: 'reserva_vence', prioridad: 'alta', titulo: 'Reserva de ' + describirVehiculo(v) + (dias < 0 ? ' vencida' : ' vence en ' + dias + ' días'), entidad: 'vehiculos', entidad_id: v.id, clave_unica: 'reserva:' + v.id + ':' + v.reserva_vence });
+      }
+    }
+    for (const t of tareas) {
+      if (t.estado !== 'Pendiente') continue;
+      if (t.tipo === 'entrega' && t.fecha >= hoy && t.fecha <= sumarDias(hoy, 2)) out.push({ tipo: 'entrega_proxima', prioridad: 'alta', titulo: 'Entrega ' + fechaLarga(t.fecha, t.hora) + ': ' + t.detalle, entidad: 'tareas', entidad_id: t.id, clave_unica: 'entrega:' + t.id });
+    }
+    const horas = (params.consultas && params.consultas.horas_sin_atender) || 2;
+    const limite = (ahora || new Date()).getTime() - horas * 3600e3;
+    for (const c of consultas) if (['Nueva', 'Asignada'].includes(c.estado) && c.tipo !== 'whatsapp_click' && new Date(c.created_at).getTime() < limite) out.push({ tipo: 'consulta_sin_atender', prioridad: 'alta', titulo: 'Consulta de ' + (c.nombre || 'cliente') + ' sin atender hace más de ' + horas + ' h', entidad: 'consultas', entidad_id: c.id, clave_unica: 'sinatender:' + c.id });
+    return out;
+  }
+
+  function slugVehiculo(v) {
+    return norm([v.marca, v.modelo, v.version, v.anio].filter(Boolean).join(' ')).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '-' + String(v.id || '').slice(0, 6);
+  }
+  function textoPublicacion(v, canal, cfg = {}) {
+    const precio = v.precio_publico ? fmtMonto(v.precio_publico, v.moneda_publica || v.moneda || 'ARS') : 'Consultar';
+    const lineas = [describirVehiculo(v), v.kilometraje ? Number(v.kilometraje).toLocaleString('es-AR') + ' km' : null, v.combustible, v.color].filter(Boolean);
+    const base = '🚗 ' + lineas.join(' · ') + '\n💲 ' + precio + '\n📍 Costich Automotores · Puerto San Julián' + (v.descripcion_publica ? '\n\n' + v.descripcion_publica : '');
+    if (canal === 'instagram' || canal === 'tiktok') return base + '\n\nRecibimos permutas · Entregas en toda Santa Cruz\nEscribinos por WhatsApp 👉 link en bio\n\n#CostichAutomotores #' + (v.marca || '').replace(/\W/g, '') + ' #' + (v.modelo || '').replace(/\W/g, '') + ' #SanJulian #SantaCruz #Usados';
+    if (canal === 'facebook') return base + '\n\nRecibimos permutas y organizamos entregas en la provincia. Consultá por WhatsApp' + (cfg.whatsapp ? ': wa.me/' + cfg.whatsapp : '.') ;
+    if (canal === 'whatsapp_estado') return describirVehiculo(v) + ' · ' + precio + ' · Consultame 👇';
+    return base;
+  }
+
+  return { TZ, norm, cap, partesAR, hoyAR, sumarDias, fechaLarga, parsearFecha, parsearHora, parsearMonto, detectarVehiculo, describirVehiculo, normalizarTelefono,
+    detectarLocalidad, distanciaKm, LOCALIDADES, interpretar, resumirAcciones, fmtMonto, buscarClientes, normalizarUrl, origenDeUrl, parsearAviso, posibleDuplicado,
+    bajaDePrecio, calcularCompra, coincidencias, alertasOperativas, slugVehiculo, textoPublicacion, extraerNombre };
+});

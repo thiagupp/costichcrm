@@ -1,0 +1,126 @@
+/* CostichCRM · Stock, preparación y publicación (fases 4 y 5, lado CRM) */
+(function () {
+  'use strict';
+  const Ops = window.Ops, L = Ops.L, h = Ops.h;
+  const btn = (t, c, f) => { const b = h('button', { class: 'ops-btn ' + (c || ''), type: 'button' }, t); b.onclick = f; return b; };
+  const ETAPAS = ['Ingreso', 'Inspección', 'Documentación', 'Taller', 'Detailing', 'Fotos', 'Video', 'Publicado', 'Reservado', 'Vendido'];
+  const CANALES = [['instagram', 'Instagram'], ['facebook', 'Facebook'], ['tiktok', 'TikTok'], ['whatsapp_estado', 'Estado de WhatsApp'], ['portales', 'Portales (MercadoLibre, Autocosmos)']];
+  const URL_WEB = () => (location.origin + '/web/');
+  const Sec = Ops.secciones.publicacion = {};
+  const pub = (vid, canal) => Ops.datos.publicaciones.find(p => p.vehiculo_id === vid && p.canal === canal);
+
+  Sec.render = root => {
+    const unidades = state.vehiculos.filter(v => v.estado !== 'Vendido' || (v.publicar_web && v.vendido_at));
+    const filas = unidades.map(v => {
+      const w = pub(v.id, 'web');
+      const estadoWeb = v.publicar_web ? (w && w.error ? ['bad', 'Error'] : ['ok', v.estado === 'Disponible' ? 'Publicada' : v.estado]) : ['off', 'No publicada'];
+      const pend = Ops.datos.publicaciones.filter(p => p.vehiculo_id === v.id && p.accion_pendiente).length;
+      return h('tr', {}, h('td', {}, h('strong', {}, L.describirVehiculo(v)), h('div', { class: 'ops-muted', style: 'font-size:12px' }, (v.patente || '') + ' · ' + (v.consignado ? 'consignada' : 'propia') + ' · ' + (v.fecha_ingreso ? daysStock(v.fecha_ingreso) + ' días' : 'sin fecha de ingreso'))),
+        h('td', {}, v.etapa || '—', h('div', { class: 'ops-muted', style: 'font-size:12px' }, v.ubicacion || '')),
+        h('td', {}, v.precio_publico ? Ops.fmt(v.precio_publico, v.moneda_publica || v.moneda) : h('span', { class: 'ops-muted' }, 'sin precio público')),
+        h('td', {}, h('span', { class: 'ops-state ' + estadoWeb[0] }, estadoWeb[1]), w && w.ultimo_sync ? h('div', { class: 'ops-muted', style: 'font-size:11.5px' }, 'sync ' + new Date(w.ultimo_sync).toLocaleString('es-AR', { timeZone: L.TZ, dateStyle: 'short', timeStyle: 'short' })) : null),
+        h('td', {}, pend ? h('span', { class: 'ops-state warn' }, pend + ' pendiente(s)') : '—'),
+        h('td', {}, btn('Abrir', 'sm', () => Sec.abrir(v.id))));
+    });
+    root.append(h('div', { class: 'ops-page' },
+      h('div', { class: 'ops-page-head' }, h('div', { style: 'flex:1' }, h('h2', {}, 'Web y publicaciones'), h('p', {}, 'La web muestra solo unidades aprobadas, con precio público y datos confirmados. Costos, márgenes y clientes nunca salen del CRM.')), h('a', { class: 'ops-btn', href: URL_WEB(), target: '_blank', rel: 'noopener' }, 'Ver web ↗')),
+      h('div', { class: 'ops-card ops-scroll' }, h('table', { class: 'ops-table' }, h('thead', {}, h('tr', {}, ['Unidad', 'Etapa', 'Precio público', 'Web', 'Canales', ''].map(x => h('th', {}, x)))), h('tbody', {}, filas.length ? filas : h('tr', {}, h('td', { colspan: 6, class: 'ops-empty' }, 'Sin unidades.')))))));
+  };
+
+  async function actualizar(v, cambios, mensaje) {
+    const data = await Ops.q(db.from('vehiculos').update(cambios).eq('id', v.id).select('*').maybeSingle());
+    if (!data) throw new Error('No se pudo actualizar la unidad (permiso o unidad inexistente).');
+    await Ops.recargar();
+    if (mensaje) Ops.toast(mensaje);
+    return data;
+  }
+  async function marcarWeb(v, estado, error) {
+    const ex = pub(v.id, 'web');
+    const fila = { vehiculo_id: v.id, canal: 'web', modo: 'automatico', estado, ultimo_sync: new Date().toISOString(), error: error || null, url: '/web/?unidad=' + v.slug };
+    if (ex) await Ops.q(db.from('publicaciones').update(fila).eq('id', ex.id).select('id').maybeSingle());
+    else await Ops.q(db.from('publicaciones').insert(fila).select('id').maybeSingle());
+  }
+
+  Sec.abrir = id => {
+    const v = Ops.vehiculo(id); if (!v) return;
+    if (section !== 'ops:publicacion') Ops.irA('ops:publicacion');
+    const d = h('dialog', { class: 'ops-sheet' }), x = h('button', { class: 'ops-x' }, '×'); x.onclick = () => d.close();
+    const fotos = Array.isArray(v.fotos) ? v.fotos : (() => { try { return JSON.parse(v.fotos || '[]'); } catch (e) { return []; } })();
+    const f = {
+      etapa: h('select', {}, ETAPAS.map(e => h('option', {}, e))), ubicacion: h('input', { value: v.ubicacion || '', placeholder: 'Salón, taller, depósito…' }),
+      responsable_id: h('select', {}, h('option', { value: '' }, 'Sin responsable'), (window.teamProfiles || []).map(p => h('option', { value: p.id }, p.nombre))),
+      consignado: h('select', {}, h('option', { value: 'false' }, 'Propia'), h('option', { value: 'true' }, 'Consignada')),
+      precio_publico: h('input', { type: 'number', min: '0', value: v.precio_publico || '' }), moneda_publica: h('select', {}, h('option', {}, 'ARS'), h('option', {}, 'USD')),
+      descripcion_publica: h('textarea', { rows: 3 }, v.descripcion_publica || ''), fotos: h('textarea', { rows: 3, placeholder: 'Una URL de foto por línea' }, fotos.join('\n')),
+    };
+    f.etapa.value = v.etapa || 'Ingreso'; f.responsable_id.value = v.responsable_id || ''; f.consignado.value = String(!!v.consignado); f.moneda_publica.value = v.moneda_publica || v.moneda || 'ARS';
+    const guardarFicha = btn('Guardar ficha', 'primary', async () => {
+      const cambios = { etapa: f.etapa.value, ubicacion: f.ubicacion.value || null, responsable_id: f.responsable_id.value || null, consignado: f.consignado.value === 'true', moneda_publica: f.moneda_publica.value, descripcion_publica: f.descripcion_publica.value || null, fotos: f.fotos.value.split('\n').map(s => s.trim()).filter(s => /^https?:\/\/|^data:image\//.test(s)) };
+      const precio = f.precio_publico.value ? Number(f.precio_publico.value) : null;
+      if (precio !== (v.precio_publico ? Number(v.precio_publico) : null)) {
+        if (!confirm('¿Confirmás el cambio de precio público de ' + (v.precio_publico ? Ops.fmt(v.precio_publico, v.moneda_publica) : 'sin precio') + ' a ' + (precio ? Ops.fmt(precio, f.moneda_publica.value) : 'sin precio') + '? Se actualiza la web al instante y los demás canales quedan marcados para actualizar.')) return;
+        cambios.precio_publico = precio;
+      }
+      try { await actualizar(v, cambios, 'Ficha guardada'); if (v.publicar_web) await marcarWeb(v, 'Publicado'); d.close(); Sec.abrir(id); } catch (e) { Ops.err(e); }
+    });
+    const publicada = !!v.publicar_web;
+    const faltan = [!v.precio_publico && 'precio público', !(fotos.length || v.foto_url) && 'al menos una foto', !v.marca && 'marca', !v.modelo && 'modelo'].filter(Boolean);
+    const publicar = btn(publicada ? 'Retirar de la web' : 'Publicar en la web', publicada ? 'ghost' : 'primary', async () => {
+      try {
+        if (publicada) { if (!confirm('¿Retirar la unidad de la web?')) return; await actualizar(v, { publicar_web: false }, 'Retirada de la web'); await marcarWeb(v, 'Retirado'); }
+        else {
+          if (faltan.length) return Ops.toast('Antes de publicar falta: ' + faltan.join(', '), 'error');
+          const slug = v.slug || L.slugVehiculo(v);
+          await actualizar(v, { publicar_web: true, slug, etapa: v.estado === 'Disponible' ? 'Publicado' : v.etapa }, 'Publicada en la web');
+          await marcarWeb(Object.assign({}, v, { slug }), 'Publicado');
+        }
+        d.close(); Sec.abrir(id);
+      } catch (e) { await marcarWeb(v, 'Error', e.message).catch(() => {}); Ops.err(e); }
+    });
+    // Reserva y venta: requieren confirmación del responsable.
+    const reservar = btn(v.estado === 'Reservado' ? 'Liberar reserva' : 'Reservar', '', async () => {
+      if (!(Ops.esAdmin() || v.responsable_id === Ops.usuario().id)) return Ops.toast('Solo el responsable de la unidad o un administrador puede reservar.', 'error');
+      try {
+        if (v.estado === 'Reservado') { if (!confirm('¿Liberar la reserva?')) return; await actualizar(v, { estado: 'Disponible', reserva_vence: null, etapa: v.publicar_web ? 'Publicado' : v.etapa }, 'Reserva liberada'); }
+        else {
+          const dias = (Ops.datos.parametros.reservas && Ops.datos.parametros.reservas.dias_vigencia) || 7;
+          const vence = prompt('¿Hasta qué fecha vale la reserva? (AAAA-MM-DD)', L.sumarDias(L.hoyAR(), dias));
+          if (!vence || !/^\d{4}-\d{2}-\d{2}$/.test(vence)) return;
+          if (!confirm('Confirmás reservar ' + L.describirVehiculo(v) + ' hasta el ' + vence + '?')) return;
+          await actualizar(v, { estado: 'Reservado', reserva_vence: vence, etapa: 'Reservado' }, 'Unidad reservada');
+        }
+        if (v.publicar_web) await marcarWeb(v, 'Publicado');
+        d.close(); Sec.abrir(id);
+      } catch (e) { Ops.err(e); }
+    });
+    const vender = btn('Registrar venta', '', () => { d.close(); section = 'ventas'; render(); openForm({ vehiculo: v.id, costo: v.costo, importe: v.precio_publico || v.precio, moneda: v.moneda_publica || v.moneda }); editing = null; });
+    const canales = CANALES.map(([c, nombre]) => {
+      const p = pub(v.id, c), txt = L.textoPublicacion(v, c, Ops.datos.parametros.web || {});
+      const area = h('textarea', { class: 'ops-input', rows: 5, readonly: true }, txt);
+      const copiar = btn('Copiar texto', 'sm', async () => { try { await navigator.clipboard.writeText(txt); Ops.toast('Texto copiado'); } catch (e) { area.select(); } });
+      const urlIn = h('input', { class: 'ops-input', placeholder: 'Enlace de la publicación (opcional)', value: (p && p.url) || '', style: 'max-width:320px' });
+      const hecho = btn(p && p.estado === 'Publicado' ? 'Actualizar registro' : 'Marcar como publicado', 'sm', async () => {
+        const fila = { vehiculo_id: v.id, canal: c, modo: 'manual', estado: 'Publicado', url: urlIn.value || null, ultimo_sync: new Date().toISOString(), accion_pendiente: null, texto: txt, medios: fotos };
+        try { if (p) await Ops.q(db.from('publicaciones').update(fila).eq('id', p.id).select('id').maybeSingle()); else await Ops.q(db.from('publicaciones').insert(fila).select('id').maybeSingle()); await Ops.recargar(); d.close(); Sec.abrir(id); } catch (e) { Ops.err(e); }
+      });
+      const retirar = p && p.estado !== 'Retirado' ? btn('Marcar retirado', 'sm ghost', async () => { try { await Ops.q(db.from('publicaciones').update({ estado: 'Retirado', accion_pendiente: null, ultimo_sync: new Date().toISOString() }).eq('id', p.id).select('id').maybeSingle()); await Ops.recargar(); d.close(); Sec.abrir(id); } catch (e) { Ops.err(e); } }) : null;
+      return h('details', { class: 'ops-card', open: p && p.accion_pendiente ? true : undefined }, h('summary', { style: 'cursor:pointer;font-weight:600' }, nombre + ' · ', h('span', { class: 'ops-state ' + (!p ? 'off' : p.accion_pendiente || p.estado === 'Desactualizado' ? 'warn' : p.estado === 'Error' ? 'bad' : 'ok') }, p ? p.estado : 'Sin publicar')),
+        p && p.accion_pendiente ? h('div', { class: 'ops-banner', style: 'margin:8px 0' }, 'Acción pendiente: ' + p.accion_pendiente) : null,
+        h('p', { class: 'ops-muted', style: 'font-size:12.5px' }, 'Publicación directa no conectada: copiá el texto, subí las fotos desde el teléfono y registrá el enlace.'), area, h('div', { class: 'ops-row', style: 'margin-top:6px' }, copiar, urlIn, hecho, retirar));
+    });
+    const auditar = Ops.esAdmin() ? btn('Historial de cambios', 'sm ghost', async () => {
+      try { const rows = await Ops.q(db.from('auditoria').select('*').eq('tabla', 'vehiculos').eq('registro_id', v.id).order('created_at', { ascending: false }).limit(30)); alert(rows.map(r => new Date(r.created_at).toLocaleString('es-AR', { timeZone: L.TZ }) + ' · ' + r.accion + ' · ' + (r.origen || '') + ' · ' + Ops.nombreUsuario(r.usuario_id) + '\n   ' + Object.keys(r.cambios || {}).filter(k => r.accion === 'update').join(', ')).join('\n') || 'Sin cambios registrados'); } catch (e) { Ops.err(e); }
+    }) : null;
+    const enlace = v.publicar_web && v.slug ? URL_WEB() + '?unidad=' + encodeURIComponent(v.slug) : null;
+    const campo = (label, c, full) => h('label', { class: 'ops-field' + (full ? ' full' : '') }, label, c);
+    d.append(h('div', { class: 'ops-sheet-head' }, h('h2', {}, L.describirVehiculo(v)), x), h('div', { class: 'ops-sheet-body' },
+      h('div', { class: 'ops-row' }, h('span', { class: 'ops-state ' + (v.estado === 'Disponible' ? 'ok' : 'warn') }, v.estado), h('span', { class: 'ops-state ' + (publicada ? 'ok' : 'off') }, publicada ? 'En la web' : 'Fuera de la web'), v.fecha_ingreso ? h('span', { class: 'ops-state' }, daysStock(v.fecha_ingreso) + ' días en stock') : null, v.reserva_vence ? h('span', { class: 'ops-state warn' }, 'Reserva hasta ' + v.reserva_vence) : null),
+      h('div', { class: 'ops-row' }, publicar, reservar, vender, enlace ? h('a', { class: 'ops-btn', href: enlace, target: '_blank', rel: 'noopener' }, 'Ver ficha pública ↗') : null, auditar),
+      !publicada && faltan.length ? h('div', { class: 'ops-banner' }, 'Para publicar falta: ' + faltan.join(', ') + '.') : null,
+      h('div', { class: 'ops-card' }, h('h3', {}, 'Preparación y datos públicos'), h('div', { class: 'ops-form' }, campo('Etapa', f.etapa), campo('Ubicación', f.ubicacion), campo('Responsable', f.responsable_id), campo('Tipo', f.consignado), campo('Precio público', f.precio_publico), campo('Moneda', f.moneda_publica), campo('Descripción pública (solo datos confirmados)', f.descripcion_publica, true), campo('Fotos (URLs)', f.fotos, true)),
+        h('p', { class: 'ops-muted', style: 'font-size:12px' }, 'Interno, nunca publicado: costo ' + stockMoney(v.costo, v.moneda) + ' · precio de lista interno ' + stockMoney(v.precio, v.moneda) + (v.patente ? ' · dominio ' + v.patente : '')), h('div', { class: 'ops-row' }, guardarFicha)),
+      enlace ? h('div', { class: 'ops-card' }, h('h3', {}, 'Vista previa web'), h('iframe', { src: enlace, title: 'Vista previa de la ficha pública', style: 'width:100%;height:420px;border:1px solid #333;border-radius:12px;background:#fff', loading: 'lazy' })) : null,
+      h('h3', { style: 'margin:6px 0 0' }, 'Piezas por canal'), canales));
+    document.body.append(d); d.onclose = () => d.remove(); d.showModal();
+  };
+})();
