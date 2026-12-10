@@ -668,6 +668,42 @@
     return out;
   }
 
+  /**
+   * Ranking de vendedores en un período [desde, hasta] (fechas ISO, inclusive).
+   * Por vendedor: ventas, facturación y ganancia por moneda (USD convertido con el tc de cada venta para ordenar),
+   * consultas web asignadas y atendidas, tiempo de respuesta (mediana) y conversión ventas / consultas.
+   * Orden: cantidad de ventas, luego facturación equivalente en pesos, luego tiempo de respuesta.
+   */
+  function rankingVendedores({ ventas = [], consultas = [], vendedores = [], desde, hasta, horasObjetivo = 2 } = {}) {
+    const fila = id => ({ id, nombre: (vendedores.find(v => v.id === id) || {}).nombre || 'Sin asignar', ventas: 0, facturacion: { ARS: 0, USD: 0 }, ganancia: { ARS: 0, USD: 0 }, equivalente_ars: 0, consultas: 0, atendidas: 0, en_objetivo: 0, tiempos: [] });
+    const filas = new Map(vendedores.map(v => [v.id, fila(v.id)]));
+    const de = id => { const k = id || null; if (!filas.has(k)) filas.set(k, fila(k)); return filas.get(k); };
+    const enPeriodo = f => { const d = String(f || '').slice(0, 10); return d && (!desde || d >= desde) && (!hasta || d <= hasta); };
+    for (const v of ventas) {
+      if (v.estado === 'Cancelada' || !enPeriodo(v.fecha)) continue;
+      const r = de(v.vendedor_id), m = v.moneda === 'USD' ? 'USD' : 'ARS', imp = Number(v.importe) || 0;
+      r.ventas++; r.facturacion[m] += imp; r.ganancia[m] += imp - (Number(v.costo) || 0);
+      r.equivalente_ars += m === 'USD' ? imp * (Number(v.tc_valor) || 0) : imp;
+    }
+    for (const c of consultas) {
+      if (c.tipo === 'whatsapp_click' || !c.created_at || !enPeriodo(hoyAR(new Date(c.created_at)))) continue;
+      const r = de(c.responsable_id);
+      r.consultas++;
+      if (c.atendida_at) {
+        const horas = (new Date(c.atendida_at) - new Date(c.created_at)) / 3600e3;
+        if (horas >= 0) { r.atendidas++; r.tiempos.push(horas); if (horas <= horasObjetivo) r.en_objetivo++; }
+      }
+    }
+    const lista = [...filas.values()].filter(r => r.id || r.ventas || r.consultas).map(r => {
+      const t = r.tiempos.length ? percentil(r.tiempos, 0.5) : null;
+      const out = Object.assign({}, r, { respuesta_horas: t == null ? null : Math.round(t * 10) / 10, pct_en_objetivo: r.consultas ? Math.round(r.en_objetivo / r.consultas * 100) : null, conversion_pct: r.consultas ? Math.round(r.ventas / r.consultas * 100) : null });
+      delete out.tiempos; return out;
+    });
+    lista.sort((a, b) => b.ventas - a.ventas || b.equivalente_ars - a.equivalente_ars || (a.respuesta_horas == null) - (b.respuesta_horas == null) || (a.respuesta_horas || 0) - (b.respuesta_horas || 0));
+    lista.forEach((r, i) => { r.puesto = i + 1; });
+    return lista;
+  }
+
   /** Importe en letras para documentos: 1250000 → "un millón doscientos cincuenta mil". Centavos como "con 50/100". */
   function numeroALetras(valor) {
     const U = ['', 'un', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve', 'diez', 'once', 'doce', 'trece', 'catorce', 'quince', 'dieciséis', 'diecisiete', 'dieciocho', 'diecinueve', 'veinte', 'veintiún', 'veintidós', 'veintitrés', 'veinticuatro', 'veinticinco', 'veintiséis', 'veintisiete', 'veintiocho', 'veintinueve'];
@@ -786,5 +822,5 @@
 
   return { TZ, norm, cap, partesAR, hoyAR, sumarDias, fechaLarga, parsearFecha, parsearHora, parsearMonto, detectarVehiculo, describirVehiculo, normalizarTelefono,
     detectarLocalidad, distanciaKm, LOCALIDADES, interpretar, resumirAcciones, fmtMonto, buscarClientes, normalizarUrl, origenDeUrl, parsearAviso, posibleDuplicado,
-    bajaDePrecio, calcularCompra, coincidencias, alertasOperativas, alertasAdministracion, alertasPosventa, numeroALetras, tasarPermuta, extraerPrecios, slugVehiculo, textoPublicacion, extraerNombre, detectarPalabraClave };
+    bajaDePrecio, calcularCompra, coincidencias, alertasOperativas, alertasAdministracion, alertasPosventa, rankingVendedores, numeroALetras, tasarPermuta, extraerPrecios, slugVehiculo, textoPublicacion, extraerNombre, detectarPalabraClave };
 });

@@ -209,3 +209,29 @@ test('posventa: seguimiento, service, cumpleaños y respeto de la baja', () => {
   const b = L.alertasPosventa({ ahora: AHORA, ventas, clientes, vehiculos, params: { posventa: { cumpleanios: false, service_meses: 12 } } });
   assert.deepEqual(b.map(x => x.clave_unica).sort(), ['posventa:s1:30', 'service:s3:12']);
 });
+
+test('ranking de vendedores: ventas, facturación, consultas y tiempo de respuesta', () => {
+  const vendedores = [{ id: 'u1', nombre: 'Lucas' }, { id: 'u2', nombre: 'Sofía' }, { id: 'u3', nombre: 'Nuevo' }];
+  const ventas = [
+    { vendedor_id: 'u1', fecha: '2026-12-02', importe: 30000000, costo: 26000000, moneda: 'ARS' },
+    { vendedor_id: 'u2', fecha: '2026-12-03', importe: 20000, costo: 17000, moneda: 'USD', tc_valor: 1500 },
+    { vendedor_id: 'u2', fecha: '2026-12-05', importe: 15000000, costo: 13000000, moneda: 'ARS' },
+    { vendedor_id: 'u1', fecha: '2026-12-06', importe: 9000000, estado: 'Cancelada' },
+    { vendedor_id: 'u1', fecha: '2026-11-30', importe: 9000000 }];                     // fuera del período
+  const consultas = [
+    { responsable_id: 'u1', created_at: '2026-12-02T13:00:00Z', atendida_at: '2026-12-02T13:30:00Z' }, // 0,5 h
+    { responsable_id: 'u1', created_at: '2026-12-03T13:00:00Z', atendida_at: '2026-12-03T18:00:00Z' }, // 5 h
+    { responsable_id: 'u1', created_at: '2026-12-04T13:00:00Z' },                                      // sin atender
+    { responsable_id: 'u2', created_at: '2026-12-04T13:00:00Z', atendida_at: '2026-12-04T14:00:00Z' }, // 1 h
+    { responsable_id: 'u2', created_at: '2026-12-04T13:00:00Z', tipo: 'whatsapp_click' },              // no cuenta
+    { responsable_id: null, created_at: '2026-12-05T13:00:00Z' }];
+  const r = L.rankingVendedores({ ventas, consultas, vendedores, desde: '2026-12-01', hasta: '2026-12-31' });
+  assert.deepEqual(r.map(x => [x.puesto, x.nombre, x.ventas]), [[1, 'Sofía', 2], [2, 'Lucas', 1], [3, 'Nuevo', 0], [4, 'Sin asignar', 0]]);
+  const s = r[0], l = r[1];
+  assert.deepEqual(s.facturacion, { ARS: 15000000, USD: 20000 });
+  assert.deepEqual(s.ganancia, { ARS: 2000000, USD: 3000 });
+  assert.equal(s.equivalente_ars, 45000000);
+  assert.equal(s.respuesta_horas, 1); assert.equal(s.pct_en_objetivo, 100); assert.equal(s.conversion_pct, 200);
+  assert.equal(l.consultas, 3); assert.equal(l.atendidas, 2); assert.equal(l.respuesta_horas, 2.8); assert.equal(l.pct_en_objetivo, 33); assert.equal(l.conversion_pct, 33);
+  assert.equal(r[2].respuesta_horas, null);
+});
