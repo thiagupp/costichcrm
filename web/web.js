@@ -82,7 +82,7 @@
       consulta: [campo('Mensaje', { tag: 'textarea', name: 'mensaje', rows: 3, placeholder: v ? '¿Sigue disponible? ¿Aceptan permuta?' : 'Contanos qué estás buscando' })],
       permuta: [e('div', { class: 'dos' }, campo('Marca de tu vehículo', { name: 'permuta_marca', required: true }), campo('Modelo', { name: 'permuta_modelo', required: true })), e('div', { class: 'dos' }, campo('Año', { name: 'permuta_anio', inputmode: 'numeric', pattern: '[0-9]{4}' }), campo('Kilómetros', { name: 'permuta_km', inputmode: 'numeric' })), campo('Comentarios', { tag: 'textarea', name: 'mensaje', rows: 2 })],
       visita: [e('div', { class: 'dos' }, campo('Día preferido', { name: 'dia', type: 'date', min: L.hoyAR(), required: true }), campo('Horario', { name: 'horario', tag: 'select' })), campo('Comentarios', { tag: 'textarea', name: 'mensaje', rows: 2 })],
-      busqueda: [campo('¿Qué vehículo buscás?', { name: 'busca', required: true, placeholder: 'Ej.: Hilux automática 2019 en adelante' }), e('div', { class: 'dos' }, campo('Presupuesto', { name: 'presupuesto', inputmode: 'numeric' }), campo('Moneda', { name: 'moneda', tag: 'select' })), campo('Comentarios', { tag: 'textarea', name: 'mensaje', rows: 2 })],
+      busqueda: [campo('¿Qué vehículo buscás?', { name: 'busca', required: true, maxlength: 120, placeholder: 'Ej.: Toyota Hilux, Amarok, un SUV…' }), e('div', { class: 'dos' }, campo('Año desde', { name: 'anio_min', inputmode: 'numeric', pattern: '(19|20)[0-9]{2}', maxlength: 4, placeholder: 'Ej.: 2018' }), campo('Transmisión', { name: 'transmision', tag: 'select' })), e('div', { class: 'dos' }, campo('Presupuesto máximo', { name: 'presupuesto', inputmode: 'numeric', maxlength: 15 }), campo('Moneda', { name: 'moneda', tag: 'select' })), campo('Comentarios', { tag: 'textarea', name: 'mensaje', rows: 2 })],
     }[tipo];
     const f = e('form', { class: 'form', novalidate: true },
       e('div', { class: 'dos' }, campo('Nombre', { name: 'nombre', required: true, autocomplete: 'name' }), campo('Teléfono', { name: 'telefono', type: 'tel', required: true, autocomplete: 'tel', inputmode: 'tel', placeholder: '2962 41-2345' })),
@@ -92,6 +92,8 @@
       e('p', { class: 'aviso' }, opciones.aviso || 'Usamos tus datos solo para responder esta consulta.'));
     const hs = f.querySelector('select[name=horario]'); if (hs) ['Mañana (9:30 a 12)', 'Mediodía (12 a 15)', 'Tarde (15 a 19:30)'].forEach(x => hs.append(e('option', {}, x)));
     const ms = f.querySelector('select[name=moneda]'); if (ms) ['Pesos', 'Dólares'].forEach(x => ms.append(e('option', {}, x)));
+    const ts = f.querySelector('select[name=transmision]'); if (ts) [['', 'Indistinta'], ['Manual', 'Manual'], ['Automática', 'Automática']].forEach(([val, txt]) => ts.append(e('option', { value: val }, txt)));
+    for (const [k, val] of Object.entries(opciones.valores || {})) { const c = f.querySelector('[name=' + k + ']'); if (c && val) c.value = val; }
     if (opciones.mensaje) f.querySelector('[name=mensaje]').value = opciones.mensaje;
     f.onsubmit = async ev => {
       ev.preventDefault(); err.textContent = '';
@@ -99,8 +101,9 @@
       if (!d.nombre || d.nombre.trim().length < 2) { err.textContent = 'Ingresá tu nombre.'; return; }
       const tel = L.normalizarTelefono(d.telefono); if (!tel || tel.replace(/\D/g, '').length < 12) { err.textContent = 'Revisá el teléfono (con código de área).'; return; }
       if (!f.checkValidity()) { err.textContent = 'Completá los campos obligatorios.'; f.reportValidity(); return; }
-      const datos = Object.assign({}, opciones.datos || {}); for (const x of ['permuta_marca', 'permuta_modelo', 'permuta_anio', 'permuta_km', 'dia', 'horario', 'busca', 'presupuesto', 'moneda']) if (d[x]) datos[x] = d[x];
-      const msg = d.mensaje || (tipo === 'visita' ? 'Quiere visitar la agencia el ' + d.dia + ' (' + d.horario + ')' : tipo === 'busqueda' ? 'Busca: ' + d.busca : '');
+      const datos = Object.assign({}, opciones.datos || {}); for (const x of ['permuta_marca', 'permuta_modelo', 'permuta_anio', 'permuta_km', 'dia', 'horario', 'busca', 'presupuesto', 'moneda', 'anio_min', 'transmision']) if (d[x]) datos[x] = d[x];
+      if (tipo === 'busqueda' && d.busca && L.detectarVehiculo) { const dv = L.detectarVehiculo(d.busca); for (const x of ['marca', 'modelo', 'carroceria']) if (dv[x]) datos[x] = dv[x]; if (!datos.transmision && dv.transmision) datos.transmision = dv.transmision; }
+      const msg = d.mensaje || (tipo === 'visita' ? 'Quiere visitar la agencia el ' + d.dia + ' (' + d.horario + ')' : tipo === 'busqueda' ? 'Busca: ' + [d.busca, d.anio_min && 'desde ' + d.anio_min, d.transmision && d.transmision.toLowerCase(), d.presupuesto && 'hasta ' + d.presupuesto + ' ' + (d.moneda || '')].filter(Boolean).join(', ') : '');
       // "Enviar por WhatsApp": se abre WhatsApp en el mismo toque (si no, el navegador lo bloquea) y la consulta igual queda en el CRM.
       let ventana = null;
       if (opciones.abrirWhatsApp && waNumero()) ventana = window.open(waUrl('Hola Costich Automotores, soy ' + d.nombre.trim() + '. ' + (msg || 'Quiero hacer una consulta.')), '_blank', 'noopener');
@@ -109,7 +112,7 @@
         const { error } = await llamar('web_recibir_consulta', { p: { idempotency_key: k, tipo, nombre: d.nombre, telefono: d.telefono, email: d.email, mensaje: msg, datos, unidad: v ? v.slug : null, pagina: location.pathname + location.search, campania: camp, website: d.website } });
         if (error) throw error;
         f.replaceWith(e('div', { class: 'ok', role: 'status' }, e('strong', {}, '¡Gracias, ' + d.nombre.trim().split(' ')[0] + '!'),
-          e('span', {}, 'Recibimos tu ' + { consulta: 'consulta', permuta: 'pedido de tasación', visita: 'pedido de visita', busqueda: 'búsqueda' }[tipo] + '. Te contactamos a la brevedad.'),
+          e('span', {}, 'Recibimos tu ' + { consulta: 'consulta', permuta: 'pedido de tasación', visita: 'pedido de visita', busqueda: 'búsqueda' }[tipo] + (tipo === 'busqueda' ? '. Te avisamos por WhatsApp apenas entre uno así.' : '. Te contactamos a la brevedad.')),
           !ventana && waNumero() ? botonWa(v, 'También podés escribirnos por WhatsApp', 'btn oscuro sm') : null));
       } catch (x) {
         // Al reintentar se usa la misma clave: el CRM no duplica la consulta.
@@ -206,7 +209,7 @@
     const fOrden = e('select', { 'aria-label': 'Ordenar' }, [['recientes', 'Más recientes'], ['menor', 'Menor precio'], ['mayor', 'Mayor precio'], ['anio', 'Más nuevos (año)']].map(([v, t]) => e('option', { value: v }, t)));
     const grid = e('div', { class: 'grid', 'aria-live': 'polite' });
     const panelBusqueda = e('div', { class: 'panel', hidden: true, style: 'margin-bottom:24px' }, e('h3', { style: 'font-size:20px;margin-bottom:6px' }, '¿No encontrás lo que buscás?'), e('p', { class: 'aviso', style: 'margin-bottom:14px;font-size:14.5px' }, 'Contanos qué vehículo querés y te avisamos apenas entre uno.'), formulario('busqueda', null));
-    const btnBuscar = e('button', { class: 'btn oscuro', type: 'button', 'aria-expanded': 'false', onclick: () => { panelBusqueda.hidden = !panelBusqueda.hidden; btnBuscar.setAttribute('aria-expanded', String(!panelBusqueda.hidden)); if (!panelBusqueda.hidden) panelBusqueda.querySelector('input').focus(); } }, ico('lupa'), 'Encontrar mi vehículo');
+    const btnBuscar = e('button', { class: 'btn oscuro', type: 'button', 'aria-expanded': 'false', onclick: () => { panelBusqueda.hidden = !panelBusqueda.hidden; btnBuscar.setAttribute('aria-expanded', String(!panelBusqueda.hidden)); if (!panelBusqueda.hidden) { const b = panelBusqueda.querySelector('[name=busca]'), a = panelBusqueda.querySelector('[name=anio_min]'), tr = panelBusqueda.querySelector('[name=transmision]'); if (b && !b.value && fMarca.value) b.value = fMarca.value; if (a && !a.value && fAnio.value) a.value = fAnio.value; if (tr && !tr.value && fTrans.value) tr.value = fTrans.value === 'manual' ? 'Manual' : /autom/.test(fTrans.value) ? 'Automática' : ''; (b || panelBusqueda.querySelector('input')).focus(); } } }, ico('lupa'), 'Avisame si entra uno así');
     const dibujar = () => {
       const [pmin, pmax] = fPrecio.value ? fPrecio.value.split('-').map(Number) : [0, 0];
       let lista = disp.filter(v => (!fMarca.value || marcaModelo({ marca: v.marca }) === fMarca.value) && (!fAnio.value || v.anio === +fAnio.value)
@@ -214,7 +217,7 @@
         && (!fPrecio.value || (v.precio && v.precio >= pmin && (!pmax || v.precio <= pmax))));
       const o = fOrden.value;
       if (o === 'menor') lista.sort((a, b) => (a.precio || 9e15) - (b.precio || 9e15)); else if (o === 'mayor') lista.sort((a, b) => (b.precio || 0) - (a.precio || 0)); else if (o === 'anio') lista.sort((a, b) => (b.anio || 0) - (a.anio || 0));
-      grid.replaceChildren(...(lista.length ? lista.map(tarjeta) : [e('p', { class: 'vacio' }, disp.length ? 'No hay unidades con esos filtros. Tocá «Encontrar mi vehículo» y te avisamos cuando entre.' : 'Estamos actualizando el stock. Escribinos y te contamos qué hay disponible.')]));
+      grid.replaceChildren(...(lista.length ? lista.map(tarjeta) : [e('p', { class: 'vacio' }, disp.length ? 'No hay unidades con esos filtros. Tocá «Avisame si entra uno así» y te escribimos cuando entre.' : 'Estamos actualizando el stock. Escribinos y te contamos qué hay disponible.')]));
       revelar();
     };
     [fMarca, fPrecio, fAnio, fComb, fTrans, fCond, fOrden].forEach(c => c.addEventListener('change', dibujar));
@@ -328,6 +331,7 @@
           vendido ? null : e('div', { class: 'ctas', style: 'justify-content:flex-start' }, botonWa(v, 'Consultar por este auto'), compartir))),
       vendido ? null : e('section', { class: 'bloque' }, calculadora(v)),
       vendido ? null : e('section', { class: 'bloque panel' }, e('h3', { style: 'font-size:20px;margin-bottom:14px' }, 'Dejanos tus datos y te respondemos'), pestanias(v, [['consulta', 'Consultar'], ['permuta', 'Ofrecer mi usado'], ['visita', 'Coordinar visita']])),
+      vendido ? e('section', { class: 'bloque panel' }, e('h3', { style: 'font-size:20px;margin-bottom:6px' }, '¿Querías uno así? Te avisamos'), e('p', { class: 'aviso', style: 'margin-bottom:14px;font-size:14.5px' }, 'Dejanos tu WhatsApp y te escribimos apenas entre un ' + titulo(v) + ' o similar.'), formulario('busqueda', null, { valores: { busca: titulo(v), anio_min: v.anio ? String(v.anio - 2) : '', transmision: /autom/i.test(v.transmision || '') ? 'Automática' : /manual/i.test(v.transmision || '') ? 'Manual' : '' }, datos: { desde_unidad: v.slug } })) : null,
       alternativas.length ? e('section', { class: 'seccion' }, cabecera(null, vendido ? 'Unidades similares' : 'También te puede', vendido ? 'disponibles' : 'interesar'), e('div', { class: 'grid' }, alternativas.map(tarjeta))) : null);
   }
 

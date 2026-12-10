@@ -438,6 +438,7 @@
     ['avisos', 'expediente_dias', 'Trámite: avisar … días antes de la fecha límite', 3],
     ['avisos', 'transferencia_dias', 'Venta sin transferencia iniciada: avisar a los … días', 7],
     ['avisos', 'comision_dias', 'Comisión sin pagar: avisar a los … días', 30],
+    ['avisos', 'busqueda_dias', 'Cliente que busca un auto: cruzar con unidades que entraron hace … días', 15],
     ['posventa', 'seguimiento_dias', 'Posventa: preguntar cómo le va a los … días de la compra (0 = no)', 30],
     ['posventa', 'service_meses', 'Service: recordar cada … meses desde la compra (0 = no)', 6],
     ['posventa', 'cumpleanios', 'Cumpleaños de clientes: …', true, 'si/no']

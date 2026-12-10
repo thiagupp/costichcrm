@@ -251,3 +251,25 @@ test('enlaces de fotos y videos: Drive, YouTube y directos', () => {
   assert.equal(L.medioDesdeEnlace('javascript:alert(1)'), null);
   assert.equal(L.medioDesdeEnlace('https://ejemplo.com/pagina'), null);
 });
+
+test('avisame si entra uno así: cruza búsquedas con unidades nuevas', () => {
+  const clientes = [{ id: 'c1', nombre: 'Laura Gómez', telefono: '2962412345' }, { id: 'c2', nombre: 'Pedro', telefono: '2962400000', no_contactar: true }, { id: 'c3', nombre: 'Ana', telefono: '2962411111' }];
+  const leads = [
+    { id: 'l1', cliente_id: 'c1', modelo: 'Hilux', transmision: 'Automática', anio_min: 2018, created_at: '2026-10-01T00:00:00Z', etapa: 'Nuevo' },
+    { id: 'l2', cliente_id: 'c2', modelo: 'Hilux', created_at: '2026-10-01T00:00:00Z', etapa: 'Nuevo' },
+    { id: 'l3', cliente_id: 'c3', modelo: 'Hilux', transmision: 'Manual', created_at: '2026-10-01T00:00:00Z', etapa: 'Nuevo' },
+    { id: 'l4', cliente_id: 'c1', modelo: 'Cronos', created_at: '2026-10-01T00:00:00Z', etapa: 'Perdido' },
+  ];
+  const vehiculos = [
+    { id: 'v1', marca: 'Toyota', modelo: 'Hilux', version: 'SRV', anio: 2020, transmision: 'Automática', estado: 'Disponible', created_at: '2026-12-05T00:00:00Z', publicar_web: true, slug: 'toyota-hilux-2020' },
+    { id: 'v2', marca: 'Fiat', modelo: 'Cronos', anio: 2022, estado: 'Disponible', created_at: '2026-12-05T00:00:00Z' },
+    { id: 'v3', marca: 'Toyota', modelo: 'Hilux', anio: 2019, estado: 'Disponible', created_at: '2026-06-01T00:00:00Z' },
+  ];
+  const a = L.alertasBusquedas({ vehiculos, leads, clientes, urlWeb: 'https://x.app', ahora: AHORA });
+  assert.deepEqual(a.map(x => x.clave_unica), ['busq:l1:v1']); // no_contactar, transmisión distinta, perdido y unidad vieja quedan afuera
+  assert.equal(a[0].datos.cliente_id, 'c1');
+  assert.match(a[0].datos.mensaje, /^Hola Laura,.*Toyota Hilux SRV 2020.*https:\/\/x\.app\/web\/\?unidad=toyota-hilux-2020/);
+  // Una búsqueda que llega hoy también avisa por unidades que ya estaban en stock.
+  const nueva = L.alertasBusquedas({ vehiculos, leads: [{ id: 'l5', cliente_id: 'c3', modelo: 'Hilux', created_at: '2026-12-08T00:00:00Z' }], clientes, ahora: AHORA });
+  assert.deepEqual(nueva.map(x => x.clave_unica).sort(), ['busq:l5:v1', 'busq:l5:v3']);
+});

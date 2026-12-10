@@ -613,6 +613,34 @@
     return { clientes: out.filter(x => x.score > 0), stock_mismo_modelo: enStock.length, vendidos_mismo_modelo: vendidos.length };
   }
 
+  /** "Avisame si entra uno así": cruza búsquedas activas con unidades disponibles que entraron (o búsquedas que llegaron) hace pocos días. */
+  function alertasBusquedas({ vehiculos = [], leads = [], clientes = [], params = {}, tc = null, urlWeb = '', ahora } = {}) {
+    const dias = Math.max(1, +((params.avisos || {}).busqueda_dias) || 15);
+    const limite = (ahora ? new Date(ahora) : new Date()).getTime() - dias * 864e5;
+    const reciente = f => f && new Date(f).getTime() >= limite;
+    const out = [];
+    for (const v of vehiculos) {
+      if (v.estado !== 'Disponible' || !v.modelo) continue;
+      const candidatos = leads.filter(l => reciente(v.created_at) || reciente(l.created_at));
+      if (!candidatos.length) continue;
+      const r = coincidencias(v, { leads: candidatos, clientes, vehiculos: [], tc });
+      for (const m of r.clientes) {
+        if (m.score < 25 || m.razones.some(x => x.includes('Transmisión distinta'))) continue;
+        const c = clientes.find(x => x.id === m.cliente_id);
+        if (!c || c.no_contactar) continue;
+        const auto = [v.marca, v.modelo, v.version, v.anio].filter(Boolean).join(' ');
+        const nombre = String(c.nombre || '').trim().split(/\s+/)[0] || '';
+        const enlace = urlWeb && v.publicar_web && v.slug ? ' Lo podés ver acá: ' + urlWeb.replace(/\/$/, '') + '/web/?unidad=' + encodeURIComponent(v.slug) : '';
+        out.push({ tipo: 'busqueda_coincide', prioridad: m.score >= 60 ? 'alta' : 'normal',
+          titulo: 'Entró un ' + auto + ' para ' + c.nombre, detalle: m.razones.concat(m.faltan.map(x => 'Falta: ' + x)).join(' · '),
+          entidad: 'vehiculos', entidad_id: v.id, clave_unica: 'busq:' + m.lead_id + ':' + v.id,
+          datos: { cliente_id: c.id, lead_id: m.lead_id, vehiculo_id: v.id, puntaje: m.score,
+            mensaje: 'Hola ' + nombre + ', ¿cómo estás? Te escribo de Costich Automotores: entró un ' + auto + ', parecido a lo que estabas buscando.' + enlace + ' ¿Querés que te pase fotos y precio?' } });
+      }
+    }
+    return out.sort((a, b) => b.datos.puntaje - a.datos.puntaje);
+  }
+
   /** Alertas operativas calculadas sobre los datos cargados (sin duplicar: cada una tiene clave única). */
   /**
    * Avisos de administración: consignaciones que vencen o hay que liquidar, trámites vencidos u observados,
@@ -849,5 +877,5 @@
 
   return { TZ, norm, cap, partesAR, hoyAR, sumarDias, fechaLarga, parsearFecha, parsearHora, parsearMonto, detectarVehiculo, describirVehiculo, normalizarTelefono,
     detectarLocalidad, distanciaKm, LOCALIDADES, interpretar, resumirAcciones, fmtMonto, buscarClientes, normalizarUrl, origenDeUrl, parsearAviso, posibleDuplicado,
-    bajaDePrecio, calcularCompra, coincidencias, alertasOperativas, alertasAdministracion, alertasPosventa, rankingVendedores, medioDesdeEnlace, numeroALetras, tasarPermuta, extraerPrecios, slugVehiculo, textoPublicacion, extraerNombre, detectarPalabraClave };
+    bajaDePrecio, calcularCompra, coincidencias, alertasOperativas, alertasAdministracion, alertasPosventa, alertasBusquedas, rankingVendedores, medioDesdeEnlace, numeroALetras, tasarPermuta, extraerPrecios, slugVehiculo, textoPublicacion, extraerNombre, detectarPalabraClave };
 });
