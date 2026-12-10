@@ -613,6 +613,35 @@
     return { clientes: out.filter(x => x.score > 0), stock_mismo_modelo: enStock.length, vendidos_mismo_modelo: vendidos.length };
   }
 
+  /** Planes de financiación válidos (vienen de la configuración pública; se ignora lo que no tenga sentido). */
+  function planesValidos(planes) {
+    return (Array.isArray(planes) ? planes : []).map(p => ({
+      nombre: String((p && p.nombre) || '').trim().slice(0, 60),
+      tna: Number(p && p.tna),
+      cuotas: [...new Set((Array.isArray(p && p.cuotas) ? p.cuotas : String((p && p.cuotas) || '').split(/[^\d]+/)).map(Number).filter(n => Number.isInteger(n) && n >= 1 && n <= 120))].sort((a, b) => a - b),
+      max_pct: Math.min(100, Math.max(1, Number(p && p.max_pct) || 100)),
+      monto_max: Number(p && p.monto_max) > 0 ? Number(p.monto_max) : null,
+      nota: String((p && p.nota) || '').trim().slice(0, 200),
+    })).filter(p => p.nombre && Number.isFinite(p.tna) && p.tna >= 0 && p.tna <= 500 && p.cuotas.length);
+  }
+
+  /** Cuotas estimadas con sistema francés (cuota fija) sobre el saldo a financiar. No incluye IVA, seguros ni gastos. */
+  function simularCuotas({ precio, anticipo = 0, plan }) {
+    precio = Number(precio) || 0; anticipo = Math.max(0, Number(anticipo) || 0);
+    const saldo = Math.max(0, precio - anticipo);
+    if (!precio || !plan) return { saldo, opciones: [], error: precio ? null : 'precio' };
+    const maxPorPct = precio * plan.max_pct / 100;
+    const maximo = plan.monto_max ? Math.min(maxPorPct, plan.monto_max) : maxPorPct;
+    if (!saldo) return { saldo, opciones: [], error: null };
+    if (saldo > maximo + 0.5) return { saldo, opciones: [], error: 'anticipo', anticipo_minimo: Math.ceil(precio - maximo), maximo };
+    const i = plan.tna / 100 / 12;
+    const opciones = plan.cuotas.map(n => {
+      const cuota = i ? saldo * i / (1 - Math.pow(1 + i, -n)) : saldo / n;
+      return { cuotas: n, cuota: Math.round(cuota), total: Math.round(cuota * n) };
+    });
+    return { saldo, opciones, error: null, maximo };
+  }
+
   /** "Avisame si entra uno así": cruza búsquedas activas con unidades disponibles que entraron (o búsquedas que llegaron) hace pocos días. */
   function alertasBusquedas({ vehiculos = [], leads = [], clientes = [], params = {}, tc = null, urlWeb = '', ahora } = {}) {
     const dias = Math.max(1, +((params.avisos || {}).busqueda_dias) || 15);
@@ -877,5 +906,5 @@
 
   return { TZ, norm, cap, partesAR, hoyAR, sumarDias, fechaLarga, parsearFecha, parsearHora, parsearMonto, detectarVehiculo, describirVehiculo, normalizarTelefono,
     detectarLocalidad, distanciaKm, LOCALIDADES, interpretar, resumirAcciones, fmtMonto, buscarClientes, normalizarUrl, origenDeUrl, parsearAviso, posibleDuplicado,
-    bajaDePrecio, calcularCompra, coincidencias, alertasOperativas, alertasAdministracion, alertasPosventa, alertasBusquedas, rankingVendedores, medioDesdeEnlace, numeroALetras, tasarPermuta, extraerPrecios, slugVehiculo, textoPublicacion, extraerNombre, detectarPalabraClave };
+    bajaDePrecio, calcularCompra, coincidencias, alertasOperativas, alertasAdministracion, alertasPosventa, alertasBusquedas, planesValidos, simularCuotas, rankingVendedores, medioDesdeEnlace, numeroALetras, tasarPermuta, extraerPrecios, slugVehiculo, textoPublicacion, extraerNombre, detectarPalabraClave };
 });

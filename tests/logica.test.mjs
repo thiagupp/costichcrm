@@ -273,3 +273,20 @@ test('avisame si entra uno así: cruza búsquedas con unidades nuevas', () => {
   const nueva = L.alertasBusquedas({ vehiculos, leads: [{ id: 'l5', cliente_id: 'c3', modelo: 'Hilux', created_at: '2026-12-08T00:00:00Z' }], clientes, ahora: AHORA });
   assert.deepEqual(nueva.map(x => x.clave_unica).sort(), ['busq:l5:v1', 'busq:l5:v3']);
 });
+
+test('simulador de cuotas: sistema francés, límites y planes mal cargados', () => {
+  const [plan] = L.planesValidos([{ nombre: 'Prendario', tna: 60, cuotas: '12, 24, 36, 999', max_pct: 50 }, { nombre: '', tna: 10, cuotas: [12] }, { nombre: 'Raro', tna: -5, cuotas: [6] }]);
+  assert.deepEqual(plan.cuotas, [12, 24, 36]);
+  assert.equal(L.planesValidos([{ nombre: 'x', tna: 'abc', cuotas: [12] }]).length, 0);
+  const r = L.simularCuotas({ precio: 20_000_000, anticipo: 10_000_000, plan });
+  assert.equal(r.saldo, 10_000_000);
+  // 10M al 60% TNA (5% mensual) en 12 cuotas = 1.128.254
+  assert.equal(r.opciones[0].cuota, 1128254);
+  assert.ok(r.opciones[2].total > r.opciones[0].total);
+  const poco = L.simularCuotas({ precio: 20_000_000, anticipo: 5_000_000, plan });
+  assert.equal(poco.error, 'anticipo');
+  assert.equal(poco.anticipo_minimo, 10_000_000);
+  const sinInteres = L.simularCuotas({ precio: 1200, anticipo: 0, plan: { nombre: 'Sin interés', tna: 0, cuotas: [12], max_pct: 100 } });
+  assert.equal(sinInteres.opciones[0].cuota, 100);
+  assert.equal(L.simularCuotas({ precio: 100, anticipo: 200, plan }).opciones.length, 0);
+});

@@ -188,6 +188,13 @@ dialog.visor .cerrar { position: absolute; top: max(12px, env(safe-area-inset-to
 .calc .saldo { font-size: clamp(30px, 5vw, 42px); font-weight: 800; color: #fff; }
 .calc .linea { width: 32px; height: 3px; border-radius: 2px; background: var(--red); }
 .calc .der .btn { margin-top: auto; }
+.calc .cuotas .lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; }
+.calc .cuota { display: grid; gap: 2px; text-align: left; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: #ffffff08; color: #cdbfc1; font: inherit; font-size: 13px; cursor: pointer; }
+.calc .cuota strong { color: #fff; font-size: 17px; }
+.calc .cuota[aria-pressed="true"] { border-color: var(--red); background: #97000026; }
+.calc .cuotas .aviso { margin-top: 8px; }
+.calc .aviso.fuerte { color: #fff; }
+.calc select { width: 100%; }
 
 .pasos { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
 .pasos h3 { font-size: 20px; }

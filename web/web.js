@@ -169,25 +169,42 @@
     const saldo = e('div', { class: 'saldo', 'aria-live': 'polite' }, '—');
     const num = s => Number(String(s).replace(/\D/g, '')) || 0;
     const fmtIn = inp => { const n = num(inp.value); inp.value = n ? n.toLocaleString('es-AR') : ''; };
-    const calcular = () => { const p = num(precioIn.value), a = num(anticipo.value); saldo.textContent = p ? (a >= p ? 'Sin saldo: tu anticipo cubre el precio' : pesos(p - a)) : '—'; };
+    const planes = L.planesValidos ? L.planesValidos(config.planes) : [];
+    const selPlan = planes.length > 1 ? e('select', { 'aria-label': 'Plan de financiación' }, planes.map((pl, i) => e('option', { value: i }, pl.nombre))) : null;
+    const cuotasBox = e('div', { class: 'cuotas', 'aria-live': 'polite' });
+    let elegida = null;
+    const plan = () => planes[selPlan ? +selPlan.value : 0];
+    const calcular = () => {
+      const p = num(precioIn.value), a = num(anticipo.value); saldo.textContent = p ? (a >= p ? 'Sin saldo: tu anticipo cubre el precio' : pesos(p - a)) : '—';
+      if (!planes.length) return;
+      const pl = plan(), r = L.simularCuotas({ precio: p, anticipo: a, plan: pl });
+      elegida = null;
+      if (!p || !r.saldo) { cuotasBox.replaceChildren(); return; }
+      if (r.error === 'anticipo') { cuotasBox.replaceChildren(e('p', { class: 'aviso fuerte' }, 'Con ' + pl.nombre + ' se financia hasta ' + pesos(r.maximo) + '. Anticipo mínimo: ' + pesos(r.anticipo_minimo) + '.')); return; }
+      const botones = r.opciones.map((o, k) => { const b = e('button', { type: 'button', class: 'cuota', 'aria-pressed': String(k === 0) }, e('span', {}, o.cuotas + ' cuotas de'), e('strong', {}, pesos(o.cuota))); b.onclick = () => { elegida = o; botones.forEach(x => x.setAttribute('aria-pressed', String(x === b))); }; return b; });
+      elegida = r.opciones[0] || null;
+      cuotasBox.replaceChildren(e('div', { class: 'lista' }, botones), e('p', { class: 'aviso' }, pl.nombre + ' · TNA ' + String(pl.tna).replace('.', ',') + '%' + (pl.nota ? ' · ' + pl.nota.replace(/[.\s]+$/, '') : '') + '. Cuota fija estimada, sin IVA, seguros ni gastos de otorgamiento.'));
+    };
+    if (selPlan) selPlan.onchange = calcular;
     sel.onchange = () => { const v = opciones.find(x => x.slug === sel.value); precioIn.value = v ? Math.round(v.precio).toLocaleString('es-AR') : ''; calcular(); };
     precioIn.oninput = () => { fmtIn(precioIn); calcular(); }; anticipo.oninput = () => { fmtIn(anticipo); calcular(); };
     if (fijo) { sel.value = fijo.slug; sel.onchange(); }
     const consultar = e('a', { class: 'btn', href: '#', target: '_blank', rel: 'noopener' }, 'Consultar mi plan', ico('flecha'));
     consultar.addEventListener('click', ev => {
       const v = opciones.find(x => x.slug === sel.value) || fijo || null, p = num(precioIn.value), a = num(anticipo.value);
-      const texto = 'Hola Costich Automotores, quiero consultar un plan de financiación' + (v ? ' para el ' + titulo(v) + ' ' + (v.anio || '') : '') + (p ? '. Precio: ' + pesos(p) : '') + (a ? '. Anticipo: ' + pesos(a) : '') + (p && a < p ? '. Saldo a financiar: ' + pesos(p - a) : '') + '.';
+      const texto = 'Hola Costich Automotores, quiero consultar un plan de financiación' + (v ? ' para el ' + titulo(v) + ' ' + (v.anio || '') : '') + (p ? '. Precio: ' + pesos(p) : '') + (a ? '. Anticipo: ' + pesos(a) : '') + (p && a < p ? '. Saldo a financiar: ' + pesos(p - a) : '') + (elegida ? '. Me interesa ' + plan().nombre + ' en ' + elegida.cuotas + ' cuotas de ' + pesos(elegida.cuota) + ' (estimado)' : '') + '.';
       const url = waUrl(texto);
       if (!url) { ev.preventDefault(); location.hash = 'contacto'; return; }
       consultar.href = url;
-      registrarWa(v, { financiacion: true, precio: p || null, anticipo: a || null });
+      registrarWa(v, { financiacion: true, precio: p || null, anticipo: a || null, cuotas: elegida ? elegida.cuotas : null });
     });
     return e('div', { class: 'calc rev' },
-      e('div', { class: 'izq' }, e('h3', {}, ico('billete'), 'Anticipo y saldo a financiar'),
+      e('div', { class: 'izq' }, e('h3', {}, ico('billete'), planes.length ? 'Simulá tus cuotas' : 'Anticipo y saldo a financiar'),
         fijo ? e('label', {}, 'Vehículo', e('div', { class: 'panel', style: 'padding:12px 14px' }, e('strong', {}, titulo(fijo) + ' ' + (fijo.anio || '')), e('div', { class: 'aviso' }, precio(fijo) + ' · ' + km(fijo)))) : e('label', {}, 'Vehículo', sel),
         e('label', {}, 'Precio publicado (ARS)', precioIn), e('label', {}, 'Tu anticipo (ARS)', anticipo)),
       e('div', { class: 'der' }, e('span', { class: 'eyebrow', style: 'margin:0;color:#cdbfc1' }, 'Saldo a financiar'), e('div', { class: 'linea' }), saldo,
-        e('p', { class: 'aviso' }, 'Saldo antes de intereses y gastos. Las tasas, cantidad de cuotas, requisitos y aprobación se acuerdan con la agencia. No representa una oferta de crédito.'), consultar));
+        selPlan ? e('label', {}, 'Plan', selPlan) : null, cuotasBox,
+        e('p', { class: 'aviso' }, planes.length ? 'Simulación orientativa. Tasa, requisitos y aprobación se confirman con la agencia. No representa una oferta de crédito.' : 'Saldo antes de intereses y gastos. Las tasas, cantidad de cuotas, requisitos y aprobación se acuerdan con la agencia. No representa una oferta de crédito.'), consultar));
   }
 
   // ───── Páginas ─────

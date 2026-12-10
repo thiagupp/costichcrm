@@ -25,8 +25,56 @@
     root.append(h('div', { class: 'ops-page' },
       h('div', { class: 'ops-page-head' }, h('div', { style: 'flex:1' }, h('h2', {}, 'Web y publicaciones'), h('p', {}, 'La web muestra solo unidades aprobadas, con precio público y datos confirmados. Costos, márgenes y clientes nunca salen del CRM.')), h('a', { class: 'ops-btn', href: URL_WEB(), target: '_blank', rel: 'noopener' }, 'Ver web ↗')),
       h('div', { class: 'ops-card ops-scroll' }, h('table', { class: 'ops-table' }, h('thead', {}, h('tr', {}, ['Unidad', 'Etapa', 'Precio público', 'Web', 'Canales', ''].map(x => h('th', {}, x)))), h('tbody', {}, filas.length ? filas : h('tr', {}, h('td', { colspan: 6, class: 'ops-empty' }, 'Sin unidades.'))))),
-      tarjetaTestimonios()));
+      tarjetaFinanciacion(), tarjetaTestimonios()));
   };
+
+  // Planes de financiación que usa el simulador de cuotas de la web. Son públicos: no cargar datos internos acá.
+  function tarjetaFinanciacion() {
+    const planes = L.planesValidos(((Ops.datos.parametros || {}).web || {}).planes);
+    const resumen = planes.length ? planes.map(p => h('div', { class: 'ops-row', style: 'border-top:1px solid #2c2c30;padding:8px 0;align-items:center' },
+      h('div', { style: 'flex:1;min-width:0' }, h('strong', {}, p.nombre), h('div', { class: 'ops-muted', style: 'font-size:12px' }, 'TNA ' + p.tna + '% · ' + p.cuotas.join(', ') + ' cuotas · hasta ' + p.max_pct + '% del precio' + (p.monto_max ? ' (máx. ' + Ops.fmt(p.monto_max, 'ARS') + ')' : '') + (p.nota ? ' · ' + p.nota : ''))))) :
+      [h('p', { class: 'ops-muted', style: 'margin:0' }, 'Sin planes cargados: la web muestra solo el saldo a financiar. Cargá un plan para que el visitante vea cuotas estimadas.')];
+    return h('div', { class: 'ops-card' }, h('div', { class: 'ops-row', style: 'justify-content:space-between' }, h('h3', { style: 'margin:0' }, '💳 Simulador de cuotas de la web'), Ops.esAdmin() ? btn(planes.length ? 'Editar planes' : 'Cargar planes', 'sm', editarPlanes) : null), ...resumen);
+  }
+  function editarPlanes() {
+    const actuales = L.planesValidos(((Ops.datos.parametros || {}).web || {}).planes);
+    const d = h('dialog', { class: 'ops-sheet' }), x = h('button', { class: 'ops-x', type: 'button' }, '×'); x.onclick = () => d.close();
+    const filas = h('div', { style: 'display:grid;gap:12px' });
+    const fila = (p = {}) => {
+      const c = { nombre: h('input', { class: 'ops-input', value: p.nombre || '', placeholder: 'Ej.: Crédito prendario', maxlength: 60 }),
+        tna: h('input', { class: 'ops-input', inputmode: 'decimal', value: p.tna != null ? String(p.tna) : '', placeholder: 'Ej.: 65' }),
+        cuotas: h('input', { class: 'ops-input', value: (p.cuotas || []).join(', '), placeholder: 'Ej.: 12, 24, 36' }),
+        max_pct: h('input', { class: 'ops-input', inputmode: 'numeric', value: p.max_pct != null ? String(p.max_pct) : '70', placeholder: '70' }),
+        monto_max: h('input', { class: 'ops-input', inputmode: 'numeric', value: p.monto_max ? String(p.monto_max) : '', placeholder: 'Opcional' }),
+        nota: h('input', { class: 'ops-input', value: p.nota || '', placeholder: 'Ej.: Con recibo de sueldo. Sujeto a aprobación.', maxlength: 200 }) };
+      const caja = h('div', { class: 'ops-card', style: 'margin:0;display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))' },
+        h('label', { class: 'ops-field' }, 'Nombre del plan', c.nombre), h('label', { class: 'ops-field' }, 'TNA %', c.tna), h('label', { class: 'ops-field' }, 'Cuotas', c.cuotas),
+        h('label', { class: 'ops-field' }, '% máx. financiable', c.max_pct), h('label', { class: 'ops-field' }, 'Monto máx. ($)', c.monto_max), h('label', { class: 'ops-field', style: 'grid-column:1/-1' }, 'Nota visible en la web', c.nota),
+        h('div', {}, btn('Quitar plan', 'sm ghost', () => caja.remove())));
+      caja._campos = c; filas.append(caja);
+    };
+    (actuales.length ? actuales : [{}]).forEach(fila);
+    const num = v => Number(String(v).replace(/\./g, '').replace(',', '.'));
+    const guardar = btn('Guardar planes', 'primary', async () => {
+      const crudos = [...filas.children].map(x => x._campos).filter(Boolean).map(c => ({ nombre: c.nombre.value, tna: num(c.tna.value), cuotas: c.cuotas.value, max_pct: num(c.max_pct.value), monto_max: c.monto_max.value ? num(c.monto_max.value) : null, nota: c.nota.value }))
+        .filter(p => p.nombre.trim() || String(p.cuotas).trim());
+      const planes = L.planesValidos(crudos);
+      if (planes.length !== crudos.length) return Ops.toast('Revisá los planes: cada uno necesita nombre, TNA entre 0 y 500 y cuotas entre 1 y 120.', 'error');
+      if (planes.some(p => p.tna > 0 && p.tna < 1) && !confirm('Hay una TNA menor a 1%. ¿Seguro? (se escribe 65 para 65%)')) return;
+      if (!confirm(planes.length ? 'Los planes y sus tasas se van a ver en la web pública. ¿Publicar?' : '¿Quitar todos los planes? La web va a mostrar solo el saldo.')) return;
+      guardar.disabled = true;
+      try {
+        const fila = await Ops.q(db.from('parametros').select('valor').eq('clave', 'web').maybeSingle());
+        const valor = Object.assign({}, (fila && fila.valor) || {}, { planes });
+        await Ops.q(db.from('parametros').upsert({ clave: 'web', valor }, { onConflict: 'clave' }).select('clave').maybeSingle());
+        Ops.datos.parametros.web = valor; d.close(); Ops.toast(planes.length ? 'Planes publicados en la web' : 'Planes quitados'); render();
+      } catch (e) { guardar.disabled = false; Ops.err(e); }
+    });
+    d.append(h('div', { class: 'ops-sheet-head' }, h('h2', {}, 'Planes de financiación'), x), h('div', { class: 'ops-sheet-body' }, h('div', { class: 'ops-form' },
+      h('p', { class: 'ops-muted', style: 'margin:0' }, 'La web calcula cuota fija (sistema francés) sobre el saldo. Estos datos son públicos.'), filas,
+      h('div', { class: 'ops-row' }, btn('+ Agregar plan', 'sm', () => fila()), guardar))));
+    document.body.append(d); d.onclose = () => d.remove(); d.showModal();
+  }
 
   // Testimonios y entregas que muestra la web (foto, frase y vehículo). Se ocultan o muestran al instante.
   function tarjetaTestimonios() {
