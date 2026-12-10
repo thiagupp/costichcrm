@@ -246,3 +246,44 @@ test('web pública: testimonios y datos de contacto sin exponer datos internos',
   await db.exec(`update public.testimonios set publicado = false where orden = 60`);
   assert.equal((await db.query(`select * from public.web_testimonios()`)).rows.length, 5);
 });
+
+test('administración: gastos, comisiones, consignaciones y expedientes con permisos por rol', async () => {
+  const ADM = read('supabase/migrations/20261210120000_administracion.sql');
+  const db = await nuevaBase();
+  await db.exec(ADM);
+  await db.exec(ADM); // repetible
+  await db.exec(`insert into public.vehiculos(id,marca,modelo,costo,precio,created_by) values ('10000000-0000-4000-8000-000000000001','Ford','Ranger',1,2,'${ADMIN}');
+    insert into public.ventas(id,fecha,importe,costo,estado,vehiculo_id,vendedor_id,created_by) values ('30000000-0000-4000-8000-000000000001','2026-12-01',100,60,'Concretada','10000000-0000-4000-8000-000000000001','${VENDEDOR}','${ADMIN}');`);
+  const como = async (id, sql, params) => { await comoUsuario(db, id); await db.exec('set role authenticated'); try { return await db.query(sql, params); } finally { await db.exec('reset role'); } };
+
+  // Gastos: cada uno carga; el vendedor ve solo los suyos; el autor se completa solo
+  await como(ADMIN, `insert into public.gastos(concepto,monto,categoria) values ('Alquiler',900,'Alquiler')`);
+  await como(VENDEDOR, `insert into public.gastos(concepto,monto,vehiculo_id) values ('Lavado',50,'10000000-0000-4000-8000-000000000001')`);
+  assert.equal((await como(ADMIN, 'select * from public.gastos')).rows.length, 2);
+  const suyos = (await como(VENDEDOR, 'select * from public.gastos')).rows;
+  assert.equal(suyos.length, 1); assert.equal(suyos[0].created_by, VENDEDOR);
+  await assert.rejects(como(VENDEDOR, `insert into public.gastos(concepto,monto) values ('Negativo',-5)`));
+  await como(VENDEDOR, `delete from public.gastos`);
+  assert.equal((await q1(db, 'select count(*)::int n from public.gastos')).n, 2, 'solo el administrador borra gastos');
+
+  // Comisiones: solo el administrador las registra; el vendedor ve las propias
+  await assert.rejects(como(VENDEDOR, `insert into public.comisiones(venta_id,vendedor_id,monto) values ('30000000-0000-4000-8000-000000000001','${VENDEDOR}',4)`));
+  await como(ADMIN, `insert into public.comisiones(venta_id,vendedor_id,porcentaje,monto) values ('30000000-0000-4000-8000-000000000001','${VENDEDOR}',10,4)`);
+  assert.equal((await como(VENDEDOR, 'select * from public.comisiones')).rows.length, 1);
+  await como(VENDEDOR, `update public.comisiones set estado='Pagada'`);
+  assert.equal((await q1(db, 'select estado from public.comisiones')).estado, 'Pendiente', 'el vendedor no puede marcarla pagada');
+
+  // Consignaciones: una sola activa por unidad
+  await como(VENDEDOR, `insert into public.consignaciones(vehiculo_id,propietario_nombre,comision_valor) values ('10000000-0000-4000-8000-000000000001','Dueño',5)`);
+  await assert.rejects(como(VENDEDOR, `insert into public.consignaciones(vehiculo_id,propietario_nombre) values ('10000000-0000-4000-8000-000000000001','Otro')`));
+
+  // Expedientes: todo el equipo; checklist guardado
+  await como(VENDEDOR, `insert into public.expedientes(tipo,venta_id,checklist) values ('Transferencia','30000000-0000-4000-8000-000000000001','[{"t":"08","ok":true}]')`);
+  assert.equal((await como(ADMIN, 'select checklist from public.expedientes')).rows[0].checklist[0].ok, true);
+
+  // Sin sesión no se ve nada
+  await comoAnon(db); await db.exec('set role anon');
+  for (const t of ['gastos', 'comisiones', 'consignaciones', 'expedientes']) assert.equal((await db.query('select * from public.' + t)).rows.length, 0, t);
+  await db.exec('reset role');
+  assert.ok((await q1(db, `select count(*)::int n from public.auditoria where tabla in ('gastos','comisiones')`)).n >= 3, 'queda auditoría');
+});

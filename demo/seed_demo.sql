@@ -53,3 +53,20 @@ insert into public.oportunidades (url, url_normalizada, origen, estado, marca, m
    27500000, 'ARS', 'Comodoro Rivadavia', 440, '[{"precio": 29000000, "fecha": "2026-11-25"}]',
    '[{"precio": 35500000, "moneda": "ARS", "fuente": "Stock propio (demo)", "fecha": "2026-12-01"}, {"precio": 34000000, "moneda": "ARS", "fuente": "MercadoLibre (demo)", "fecha": "2026-12-05"}, {"precio": 36500000, "moneda": "ARS", "fuente": "Autocosmos (demo)", "fecha": "2026-12-03"}]',
    '{"marca": "publicado", "modelo": "publicado", "anio": "publicado", "kilometraje": "publicado", "precio": "publicado", "ubicacion": "publicado", "distancia_km": "estimado"}', 'DATO DE DEMOSTRACIÓN', now() - interval '2 days', now() - interval '3 hours');
+
+-- Administración (demo): gastos, comisión, consignación y expediente
+insert into public.gastos (fecha, categoria, concepto, monto, moneda, vehiculo_id, medio_pago, proveedor, created_by) values
+  (current_date - 2, 'Preparación del vehículo', 'Pulido y tapizado Hilux', 450000, 'ARS', '10000000-0000-4000-8000-000000000001', 'Transferencia', 'Detailing Sur (demo)', '00000000-0000-4000-8000-0000000000a1'),
+  (current_date - 5, 'Taller y repuestos', 'Service y pastillas de freno Ranger', 380000, 'ARS', '10000000-0000-4000-8000-000000000002', 'Efectivo', 'Taller Patagonia (demo)', '00000000-0000-4000-8000-0000000000b2'),
+  (current_date - 8, 'Publicidad', 'Pauta Instagram del mes', 120000, 'ARS', null, 'Tarjeta', 'Meta', '00000000-0000-4000-8000-0000000000a1'),
+  (current_date - 1, 'Alquiler', 'Alquiler del local', 900000, 'ARS', null, 'Transferencia', null, '00000000-0000-4000-8000-0000000000a1'),
+  (current_date - 38, 'Gestoría y trámites', 'Transferencia Amarok', 210000, 'ARS', '10000000-0000-4000-8000-000000000004', 'Transferencia', 'Gestoría Centro (demo)', '00000000-0000-4000-8000-0000000000a1');
+update public.vehiculos set consignado = true, tipo_operacion = 'Consignación' where id = '10000000-0000-4000-8000-000000000002';
+insert into public.consignaciones (vehiculo_id, propietario_nombre, propietario_telefono, precio_pretendido, moneda, comision_tipo, comision_valor, fecha_inicio, vence, notas, created_by) values
+  ('10000000-0000-4000-8000-000000000002', 'Raúl Benítez (demo)', '297 455-9090', 31000000, 'ARS', 'porcentaje', 5, current_date - 20, current_date + 5, 'DATO DE DEMOSTRACIÓN · Acepta permuta menor.', '00000000-0000-4000-8000-0000000000a1');
+insert into public.comisiones (venta_id, vendedor_id, base, porcentaje, monto, moneda, estado, created_by)
+select id, '00000000-0000-4000-8000-0000000000b2', 'ganancia', 10, 600000, 'ARS', 'Pendiente', '00000000-0000-4000-8000-0000000000a1' from public.ventas where vehiculo_id = '10000000-0000-4000-8000-000000000004';
+insert into public.expedientes (tipo, estado, vehiculo_id, venta_id, cliente_id, responsable_id, vence, gestor, checklist, created_by)
+select 'Transferencia', 'En trámite', vehiculo_id, id, cliente_id, '00000000-0000-4000-8000-0000000000b2', current_date - 3, 'Gestoría Centro (demo)',
+  '[{"t":"Formulario 08 firmado y certificado","ok":true},{"t":"Informe de dominio","ok":true},{"t":"Verificación policial","ok":true},{"t":"Libre deuda de patentes","ok":false},{"t":"Turno en el registro","ok":false},{"t":"Título y cédula nuevos","ok":false}]'::jsonb,
+  '00000000-0000-4000-8000-0000000000a1' from public.ventas where vehiculo_id = '10000000-0000-4000-8000-000000000004';
