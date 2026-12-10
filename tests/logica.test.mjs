@@ -235,3 +235,19 @@ test('ranking de vendedores: ventas, facturación, consultas y tiempo de respues
   assert.equal(l.consultas, 3); assert.equal(l.atendidas, 2); assert.equal(l.respuesta_horas, 2.8); assert.equal(l.pct_en_objetivo, 33); assert.equal(l.conversion_pct, 33);
   assert.equal(r[2].respuesta_horas, null);
 });
+
+test('enlaces de fotos y videos: Drive, YouTube y directos', () => {
+  const ID = '1AbCdEfGhIjKlMnOpQrStUvWxYz012345';
+  assert.deepEqual(L.medioDesdeEnlace('https://drive.google.com/file/d/' + ID + '/view?usp=sharing'), { tipo: 'foto', url: 'https://lh3.googleusercontent.com/d/' + ID + '=w1600', fuente: 'drive' });
+  assert.equal(L.medioDesdeEnlace('https://drive.google.com/open?id=' + ID).url, 'https://lh3.googleusercontent.com/d/' + ID + '=w1600');
+  assert.equal(L.medioDesdeEnlace('https://drive.google.com/file/d/' + ID + '/view', 'video').url, 'https://drive.google.com/file/d/' + ID + '/preview');
+  assert.deepEqual(L.medioDesdeEnlace('https://drive.google.com/drive/folders/' + ID), { error: 'carpeta' });
+  assert.equal(L.medioDesdeEnlace('https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=10').url, 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ');
+  assert.equal(L.medioDesdeEnlace('https://youtu.be/dQw4w9WgXcQ').url, 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ');
+  assert.equal(L.medioDesdeEnlace('https://youtube.com/shorts/dQw4w9WgXcQ').tipo, 'video');
+  assert.equal(L.medioDesdeEnlace('https://x.supabase.co/storage/v1/object/public/costich-vehicle-photos/a/b.jpg').tipo, 'foto');
+  assert.equal(L.medioDesdeEnlace('https://cdn.ejemplo.com/auto.mp4').tipo, 'video');
+  assert.equal(L.medioDesdeEnlace('http://inseguro.com/a.jpg'), null);
+  assert.equal(L.medioDesdeEnlace('javascript:alert(1)'), null);
+  assert.equal(L.medioDesdeEnlace('https://ejemplo.com/pagina'), null);
+});

@@ -755,7 +755,8 @@ async function removeRecord(t,id){const {error}=await db.from(t).delete().eq('id
 initSession().catch(err=>authMessage(safeError(err)));
 if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'}).then(reg=>{reg.update().catch(()=>{});document.addEventListener('visibilitychange',()=>{if(!document.hidden)reg.update().catch(()=>{})})}).catch(err=>console.warn('PWA registration unavailable',err)))}
 </script>
-<script src="js/costich-logic.js"></script><script src="js/ops-core.js"></script><script src="js/ops-asistente.js"></script><script src="js/ops-oportunidades.js"></script><script src="js/ops-bandeja.js"></script><script src="js/ops-web.js"></script><script src="js/ops-admin.js"></script>
+<script src="js/costich-logic.js"></script><script src="js/ops-core.js"></script><script src="js/ops-asistente.js"></script><script src="js/ops-oportunidades.js"></script><script src="js/ops-bandeja.js"></script><script src="js/ops-galeria.js"></script>
+<script src="js/ops-web.js"></script><script src="js/ops-admin.js"></script>
 <script src="js/ops-documentos.js"></script>
 <script src="js/ops-permutas.js"></script>
 <script src="js/ops-ranking.js"></script>

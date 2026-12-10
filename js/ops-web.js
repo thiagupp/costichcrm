@@ -95,11 +95,13 @@
       responsable_id: h('select', {}, h('option', { value: '' }, 'Sin responsable'), (window.teamProfiles || []).map(p => h('option', { value: p.id }, p.nombre))),
       consignado: h('select', {}, h('option', { value: 'false' }, 'Propia'), h('option', { value: 'true' }, 'Consignada')),
       precio_publico: h('input', { type: 'number', min: '0', value: v.precio_publico || '' }), moneda_publica: h('select', {}, h('option', {}, 'ARS'), h('option', {}, 'USD')),
-      descripcion_publica: h('textarea', { rows: 3 }, v.descripcion_publica || ''), fotos: h('textarea', { rows: 3, placeholder: 'Una URL de foto por línea' }, fotos.join('\n')),
+      descripcion_publica: h('textarea', { rows: 3 }, v.descripcion_publica || ''),
     };
+    const galeria = Ops.editorGaleria ? Ops.editorGaleria(v) : null;
     f.etapa.value = v.etapa || 'Ingreso'; f.responsable_id.value = v.responsable_id || ''; f.consignado.value = String(!!v.consignado); f.moneda_publica.value = v.moneda_publica || v.moneda || 'ARS';
     const guardarFicha = btn('Guardar ficha', 'primary', async () => {
-      const cambios = { etapa: f.etapa.value, ubicacion: f.ubicacion.value || null, responsable_id: f.responsable_id.value || null, consignado: f.consignado.value === 'true', moneda_publica: f.moneda_publica.value, descripcion_publica: f.descripcion_publica.value || null, fotos: f.fotos.value.split('\n').map(s => s.trim()).filter(s => /^https?:\/\/|^data:image\//.test(s)) };
+      const cambios = { etapa: f.etapa.value, ubicacion: f.ubicacion.value || null, responsable_id: f.responsable_id.value || null, consignado: f.consignado.value === 'true', moneda_publica: f.moneda_publica.value, descripcion_publica: f.descripcion_publica.value || null };
+      if (galeria) { try { Object.assign(cambios, galeria.valor()); } catch (e) { return Ops.err(e); } }
       const precio = f.precio_publico.value ? Number(f.precio_publico.value) : null;
       if (precio !== (v.precio_publico ? Number(v.precio_publico) : null)) {
         if (!confirm('¿Confirmás el cambio de precio público de ' + (v.precio_publico ? Ops.fmt(v.precio_publico, v.moneda_publica) : 'sin precio') + ' a ' + (precio ? Ops.fmt(precio, f.moneda_publica.value) : 'sin precio') + '? Se actualiza la web al instante y los demás canales quedan marcados para actualizar.')) return;
@@ -161,8 +163,9 @@
       h('div', { class: 'ops-row' }, h('span', { class: 'ops-state ' + (v.estado === 'Disponible' ? 'ok' : 'warn') }, v.estado), h('span', { class: 'ops-state ' + (publicada ? 'ok' : 'off') }, publicada ? 'En la web' : 'Fuera de la web'), v.fecha_ingreso ? h('span', { class: 'ops-state' }, daysStock(v.fecha_ingreso) + ' días en stock') : null, v.reserva_vence ? h('span', { class: 'ops-state warn' }, 'Reserva hasta ' + v.reserva_vence) : null),
       h('div', { class: 'ops-row' }, publicar, reservar, vender, enlace ? h('a', { class: 'ops-btn', href: enlace, target: '_blank', rel: 'noopener' }, 'Ver ficha pública ↗') : null, auditar),
       !publicada && faltan.length ? h('div', { class: 'ops-banner' }, 'Para publicar falta: ' + faltan.join(', ') + '.') : null,
-      h('div', { class: 'ops-card' }, h('h3', {}, 'Preparación y datos públicos'), h('div', { class: 'ops-form' }, campo('Etapa', f.etapa), campo('Ubicación', f.ubicacion), campo('Responsable', f.responsable_id), campo('Tipo', f.consignado), campo('Precio público', f.precio_publico), campo('Moneda', f.moneda_publica), campo('Descripción pública (solo datos confirmados)', f.descripcion_publica, true), campo('Fotos (URLs)', f.fotos, true)),
+      h('div', { class: 'ops-card' }, h('h3', {}, 'Preparación y datos públicos'), h('div', { class: 'ops-form' }, campo('Etapa', f.etapa), campo('Ubicación', f.ubicacion), campo('Responsable', f.responsable_id), campo('Tipo', f.consignado), campo('Precio público', f.precio_publico), campo('Moneda', f.moneda_publica), campo('Descripción pública (solo datos confirmados)', f.descripcion_publica, true)),
         h('p', { class: 'ops-muted', style: 'font-size:12px' }, 'Interno, nunca publicado: costo ' + stockMoney(v.costo, v.moneda) + ' · precio de lista interno ' + stockMoney(v.precio, v.moneda) + (v.patente ? ' · dominio ' + v.patente : '')), h('div', { class: 'ops-row' }, guardarFicha)),
+      galeria ? h('div', { class: 'ops-card' }, h('h3', {}, 'Fotos y video'), galeria.nodo, h('div', { class: 'ops-row', style: 'margin-top:8px' }, (() => { const b = btn('Guardar ficha', 'primary', () => guardarFicha.click()); return b; })())) : null,
       enlace ? h('div', { class: 'ops-card' }, h('h3', {}, 'Vista previa web'), h('iframe', { src: enlace, title: 'Vista previa de la ficha pública', style: 'width:100%;height:420px;border:1px solid #333;border-radius:12px;background:#fff', loading: 'lazy' })) : null,
       h('h3', { style: 'margin:6px 0 0' }, 'Piezas por canal'), canales));
     document.body.append(d); d.onclose = () => d.remove(); d.showModal();

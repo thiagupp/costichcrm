@@ -7,7 +7,7 @@
   const OPS_TABLAS = ['permutas', 'oportunidades', 'alertas', 'consultas', 'mensajes', 'publicaciones'];
   const EXTRA = {
     clientes: ['telefono_normalizado', 'no_contactar', 'financiacion', 'created_at'],
-    vehiculos: ['slug', 'publicar_web', 'precio_publico', 'moneda_publica', 'descripcion_publica', 'fotos', 'etapa', 'ubicacion', 'responsable_id', 'consignado', 'reserva_vence', 'vendido_at', 'updated_at', 'created_at'],
+    vehiculos: ['slug', 'publicar_web', 'precio_publico', 'moneda_publica', 'descripcion_publica', 'fotos', 'video_url', 'etapa', 'ubicacion', 'responsable_id', 'consignado', 'reserva_vence', 'vendido_at', 'updated_at', 'created_at'],
     ventas: ['tc_tipo', 'tc_valor', 'tc_fecha', 'created_at'],
     tareas: ['hora', 'tipo', 'responsable_id', 'lead_id', 'vehiculo_id', 'origen', 'completada_at', 'cancelada_motivo', 'created_at'],
     leads: ['marca', 'modelo', 'version', 'transmision', 'combustible', 'carroceria', 'anio_min', 'anio_max', 'km_max', 'ciudad', 'financiacion', 'activa', 'origen', 'responsable_id', 'created_at'],

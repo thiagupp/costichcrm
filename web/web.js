@@ -252,6 +252,52 @@
     dibujar();
   }
 
+
+  // ───────── galería de la ficha: deslizar, flechas, contador, pantalla completa y video ─────────
+  function galeria(v, t) {
+    const fotos = v.fotos.length ? v.fotos : ['/assets/costich-logo-original.webp'];
+    let i = 0;
+    const img = e('img', { src: fotos[0], alt: t + ' — foto 1 de ' + fotos.length, style: v.fotos.length ? null : 'object-fit:contain;padding:40px' });
+    const contador = e('span', { class: 'contador' }, '1 / ' + fotos.length);
+    const minis = fotos.length > 1 ? e('div', { class: 'miniaturas' }, fotos.map((u, k) => { const b = e('button', { type: 'button', 'aria-label': 'Ver foto ' + (k + 1), 'aria-current': String(k === 0) }); b.style.backgroundImage = 'url("' + u.replace(/"/g, '%22') + '")'; b.onclick = () => ir(k); return b; })) : null;
+    const precargar = k => { const x = new Image(); x.src = fotos[(k + fotos.length) % fotos.length]; };
+    function ir(k) {
+      i = (k + fotos.length) % fotos.length;
+      img.src = fotos[i]; img.alt = t + ' — foto ' + (i + 1) + ' de ' + fotos.length; contador.textContent = (i + 1) + ' / ' + fotos.length;
+      if (minis) minis.querySelectorAll('button').forEach((b, n) => { b.setAttribute('aria-current', String(n === i)); if (n === i) b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); });
+      precargar(i + 1);
+    }
+    const flecha = (d, txt) => { const b = e('button', { type: 'button', class: 'flecha ' + (d < 0 ? 'izq' : 'der'), 'aria-label': d < 0 ? 'Foto anterior' : 'Foto siguiente' }, txt); b.onclick = ev => { ev.stopPropagation(); ir(i + d); }; return b; };
+    const deslizar = (nodo, alMover) => { let x0 = null; nodo.addEventListener('touchstart', ev => { x0 = ev.touches[0].clientX; }, { passive: true }); nodo.addEventListener('touchend', ev => { if (x0 == null) return; const dx = ev.changedTouches[0].clientX - x0; x0 = null; if (Math.abs(dx) > 40) alMover(dx < 0 ? 1 : -1); }, { passive: true }); };
+    const caja = e('div', { class: 'principal' + (fotos.length > 1 ? ' con-varias' : '') }, img, fotos.length > 1 ? flecha(-1, '‹') : null, fotos.length > 1 ? flecha(1, '›') : null, fotos.length > 1 ? contador : null);
+    if (fotos.length > 1) deslizar(caja, d => ir(i + d));
+    if (v.fotos.length) { caja.style.cursor = 'zoom-in'; caja.onclick = () => pantallaCompleta(fotos, i, t, k => ir(k)); }
+    if (fotos.length > 1) precargar(1);
+    return { principal: caja, minis };
+  }
+  function pantallaCompleta(fotos, inicio, t, alCerrar) {
+    let i = inicio;
+    const img = e('img', { src: fotos[i], alt: t });
+    const cont = e('span', { class: 'contador' }, (i + 1) + ' / ' + fotos.length);
+    const ir = k => { i = (k + fotos.length) % fotos.length; img.src = fotos[i]; cont.textContent = (i + 1) + ' / ' + fotos.length; };
+    const d = e('dialog', { class: 'visor', 'aria-label': 'Fotos de ' + t });
+    const cerrar = e('button', { type: 'button', class: 'cerrar', 'aria-label': 'Cerrar' }, '×'); cerrar.onclick = () => d.close();
+    const fl = (dd, txt) => { const b = e('button', { type: 'button', class: 'flecha ' + (dd < 0 ? 'izq' : 'der'), 'aria-label': dd < 0 ? 'Anterior' : 'Siguiente' }, txt); b.onclick = () => ir(i + dd); return b; };
+    d.append(img, cerrar, fotos.length > 1 ? fl(-1, '‹') : null, fotos.length > 1 ? fl(1, '›') : null, fotos.length > 1 ? cont : null);
+    d.addEventListener('keydown', ev => { if (ev.key === 'ArrowLeft') ir(i - 1); if (ev.key === 'ArrowRight') ir(i + 1); });
+    let x0 = null; d.addEventListener('touchstart', ev => { x0 = ev.touches[0].clientX; }, { passive: true }); d.addEventListener('touchend', ev => { if (x0 == null) return; const dx = ev.changedTouches[0].clientX - x0; x0 = null; if (Math.abs(dx) > 40) ir(i + (dx < 0 ? 1 : -1)); }, { passive: true });
+    d.onclick = ev => { if (ev.target === d) d.close(); };
+    d.onclose = () => { d.remove(); alCerrar(i); };
+    document.body.append(d); d.showModal();
+  }
+  function videoDe(v, t) {
+    const u = v.video; if (!u || !/^https:\/\//.test(u)) return null;
+    const embebido = /^https:\/\/(www\.youtube-nocookie\.com\/embed\/|drive\.google\.com\/file\/d\/[\w-]+\/preview)/.test(u);
+    return e('div', { class: 'video' }, embebido
+      ? e('iframe', { src: u, title: 'Video de ' + t, loading: 'lazy', allow: 'accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen', allowfullscreen: '', referrerpolicy: 'strict-origin-when-cross-origin' })
+      : e('video', { src: u, controls: '', preload: 'metadata', playsinline: '' }));
+  }
+
   function ficha(slug) {
     const v = catalogo.find(x => x.slug === slug);
     const volver = e('a', { class: 'volver', href: BASE + '#vehiculos' }, ico('atras'), 'Volver al catálogo');
@@ -267,15 +313,14 @@
     const ld = { '@context': 'https://schema.org', '@type': 'Car', name: t, brand: v.marca, model: v.modelo, vehicleModelDate: v.anio, color: v.color, itemCondition: condicion(v) === '0km' ? 'https://schema.org/NewCondition' : 'https://schema.org/UsedCondition', mileageFromOdometer: v.kilometraje != null ? { '@type': 'QuantitativeValue', value: v.kilometraje, unitCode: 'KMT' } : undefined, fuelType: v.combustible, vehicleTransmission: v.transmision, image: v.fotos, offers: v.precio ? { '@type': 'Offer', price: v.precio, priceCurrency: v.moneda, availability: v.estado === 'Disponible' ? 'https://schema.org/InStock' : 'https://schema.org/LimitedAvailability' } : undefined };
     let s = document.getElementById('ld'); if (!s) { s = e('script', { type: 'application/ld+json', id: 'ld' }); document.head.append(s); } s.textContent = JSON.stringify(ld);
 
-    const principal = e('img', { src: v.fotos[0] || '/assets/costich-logo-original.webp', alt: t, style: v.fotos[0] ? null : 'object-fit:contain;padding:40px' });
-    const minis = v.fotos.length > 1 ? e('div', { class: 'miniaturas' }, v.fotos.map((u, i) => { const b = e('button', { type: 'button', 'aria-label': 'Ver foto ' + (i + 1), 'aria-current': String(i === 0) }); b.style.backgroundImage = 'url("' + u.replace(/"/g, '%22') + '")'; b.onclick = () => { principal.src = u; b.parentNode.querySelectorAll('button').forEach(x => x.setAttribute('aria-current', String(x === b))); }; return b; })) : null;
+    const { principal, minis } = galeria(v, t);
     const spec = (k, val) => val ? e('li', {}, e('span', {}, k), val) : null;
     const vendido = v.estado === 'Vendido';
     const compartir = e('button', { class: 'btn oscuro', type: 'button' }, ico('compartir'), 'Compartir');
     compartir.onclick = async () => { const url = new URL(urlUnidad(v), location.href).href; try { if (navigator.share) await navigator.share({ title: t, text: t + ' · ' + precio(v), url }); else { await navigator.clipboard.writeText(url); compartir.lastChild.textContent = 'Link copiado'; } } catch (_) { /* cancelado */ } };
     const alternativas = catalogo.filter(x => x.slug !== v.slug && x.estado === 'Disponible' && (x.carroceria === v.carroceria || x.marca === v.marca)).slice(0, 3);
     main.replaceChildren(volver,
-      e('div', { class: 'ficha' }, e('div', { class: 'galeria' }, e('div', { class: 'principal' }, principal), minis),
+      e('div', { class: 'ficha' }, e('div', { class: 'galeria' }, principal, minis, videoDe(v, t)),
         e('div', {}, e('h1', {}, t), v.estado !== 'Disponible' ? e('span', { class: 'alerta-estado' }, vendido ? 'Unidad vendida' : 'Unidad reservada') : null,
           e('div', { class: 'precio' }, precio(v)),
           e('ul', { class: 'specs' }, spec('Año', v.anio), spec('Kilómetros', km(v)), spec('Condición', condicion(v)), spec('Combustible', cap(v.combustible)), spec('Transmisión', cap(v.transmision)), spec('Tipo', cap(v.carroceria)), spec('Color', cap(v.color))),

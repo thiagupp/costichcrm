@@ -704,6 +704,33 @@
     return lista;
   }
 
+  /**
+   * Convierte un enlace pegado en una foto o video que la web puede mostrar.
+   *  - Google Drive (archivo compartido "cualquiera con el enlace"): foto → lh3.googleusercontent.com/d/ID=w1600,
+   *    video → drive.google.com/file/d/ID/preview
+   *  - YouTube (watch, youtu.be, shorts) → youtube-nocookie.com/embed/ID
+   *  - Enlaces directos a .jpg/.png/.webp (foto) o .mp4/.webm/.mov (video)
+   * Devuelve null si no se reconoce. Las carpetas de Drive no sirven: hay que compartir cada archivo o subirlo.
+   */
+  function medioDesdeEnlace(texto, preferir) {
+    const t = String(texto || '').trim();
+    if (!/^https:\/\//i.test(t)) return null;
+    let u; try { u = new URL(t); } catch (e) { return null; }
+    const host = u.hostname.replace(/^www\./, '');
+    if (host === 'drive.google.com' || host === 'docs.google.com') {
+      if (/\/folders\//.test(u.pathname)) return { error: 'carpeta' };
+      const id = (u.pathname.match(/\/d\/([\w-]{20,})/) || [])[1] || (/^[\w-]{20,}$/.test(u.searchParams.get('id') || '') ? u.searchParams.get('id') : null);
+      if (!id) return null;
+      return preferir === 'video' ? { tipo: 'video', url: 'https://drive.google.com/file/d/' + id + '/preview', fuente: 'drive' } : { tipo: 'foto', url: 'https://lh3.googleusercontent.com/d/' + id + '=w1600', fuente: 'drive' };
+    }
+    if (host === 'lh3.googleusercontent.com') return { tipo: 'foto', url: t, fuente: 'drive' };
+    const yt = host === 'youtu.be' ? u.pathname.slice(1) : /(^|\.)youtube(-nocookie)?\.com$/.test(host) ? (u.searchParams.get('v') || (u.pathname.match(/\/(?:shorts|embed|live)\/([\w-]{6,})/) || [])[1]) : null;
+    if (yt && /^[\w-]{6,20}$/.test(yt)) return { tipo: 'video', url: 'https://www.youtube-nocookie.com/embed/' + yt, fuente: 'youtube' };
+    if (/\.(mp4|webm|mov)$/i.test(u.pathname)) return { tipo: 'video', url: t, fuente: 'directo' };
+    if (/\.(jpe?g|png|webp|avif)$/i.test(u.pathname) || /\/storage\/v1\/object\/public\//.test(u.pathname)) return { tipo: 'foto', url: t, fuente: 'directo' };
+    return preferir === 'foto' ? { tipo: 'foto', url: t, fuente: 'otro' } : null;
+  }
+
   /** Importe en letras para documentos: 1250000 → "un millón doscientos cincuenta mil". Centavos como "con 50/100". */
   function numeroALetras(valor) {
     const U = ['', 'un', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve', 'diez', 'once', 'doce', 'trece', 'catorce', 'quince', 'dieciséis', 'diecisiete', 'dieciocho', 'diecinueve', 'veinte', 'veintiún', 'veintidós', 'veintitrés', 'veinticuatro', 'veinticinco', 'veintiséis', 'veintisiete', 'veintiocho', 'veintinueve'];
@@ -822,5 +849,5 @@
 
   return { TZ, norm, cap, partesAR, hoyAR, sumarDias, fechaLarga, parsearFecha, parsearHora, parsearMonto, detectarVehiculo, describirVehiculo, normalizarTelefono,
     detectarLocalidad, distanciaKm, LOCALIDADES, interpretar, resumirAcciones, fmtMonto, buscarClientes, normalizarUrl, origenDeUrl, parsearAviso, posibleDuplicado,
-    bajaDePrecio, calcularCompra, coincidencias, alertasOperativas, alertasAdministracion, alertasPosventa, rankingVendedores, numeroALetras, tasarPermuta, extraerPrecios, slugVehiculo, textoPublicacion, extraerNombre, detectarPalabraClave };
+    bajaDePrecio, calcularCompra, coincidencias, alertasOperativas, alertasAdministracion, alertasPosventa, rankingVendedores, medioDesdeEnlace, numeroALetras, tasarPermuta, extraerPrecios, slugVehiculo, textoPublicacion, extraerNombre, detectarPalabraClave };
 });
