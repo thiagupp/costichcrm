@@ -160,3 +160,29 @@ test('importes en letras para documentos', () => {
   const casos = { 1: 'un', 21: 'veintiún', 100: 'cien', 115: 'ciento quince', 31500: 'treinta y un mil quinientos', 1000000: 'un millón', 1250000: 'un millón doscientos cincuenta mil', 35000000: 'treinta y cinco millones', 1500000000: 'mil quinientos millones', 12345.5: 'doce mil trescientos cuarenta y cinco con 50/100' };
   for (const [n, t] of Object.entries(casos)) assert.equal(L.numeroALetras(Number(n)), t, n);
 });
+
+test('tasador de permutas: ajustes, atípicos, oferta máxima y precios pegados', () => {
+  const comps = [{ precio: 32500000, anio: 2018, kilometraje: 100000 }, { precio: 30500000, anio: 2017, kilometraje: 130000 }, { precio: 34000000, anio: 2019, kilometraje: 90000 },
+    { precio: 29000000, anio: 2018, kilometraje: 150000 }, { precio: 60000000, anio: 2018 }, { precio: 30000000, anio: 2018, tipo: 'venta propia' }, { precio: 20000, moneda: 'USD' }];
+  const r = L.tasarPermuta({ anio: 2018, kilometraje: 120000, condicion: 'Bueno', valor_pretendido: 27000000 }, comps, { acondicionamiento_ars: 450000, gestoria_ars: 350000, margen_objetivo_pct: 12 });
+  assert.equal(r.comparables.length, 5);
+  assert.deepEqual(r.descartados.map(d => d.motivo).sort(), ['falta cotización del dólar', 'precio atípico']);
+  assert.equal(r.valor_mercado, 30000000);
+  assert.equal(r.reventa_esperada, 28800000);
+  // 28.800.000 / 1,12 − 800.000 = 24.914.285 → redondeado a 50.000 hacia abajo
+  assert.equal(r.oferta_maxima, 24900000);
+  assert.ok(r.oferta_inicial < r.oferta_maxima);
+  assert.equal(r.diferencia_pretendido, 2100000);
+  assert.equal(r.confianza, 'alta');
+  // con cotización, el comparable en dólares entra
+  assert.equal(L.tasarPermuta({ anio: 2018, kilometraje: 120000 }, [{ precio: 20000, moneda: 'USD', anio: 2018, kilometraje: 120000 }], {}, 1500).comparables[0].precio_ars, 30000000);
+  assert.deepEqual(L.tasarPermuta({}, []).faltan, ['comparables con precio', 'año de la unidad', 'kilometraje']);
+  assert.deepEqual(L.extraerPrecios('Hilux 2018 $ 32.500.000 · otra 30,5 millones · US$ 24.000 · 120.000 km · 2018'),
+    [{ precio: 32500000, moneda: 'ARS' }, { precio: 30500000, moneda: 'ARS' }, { precio: 24000, moneda: 'USD' }]);
+});
+
+test('tasador: con precios muy parecidos no descarta valores normales', () => {
+  const r = L.tasarPermuta({ anio: 2017, kilometraje: 140000 }, [27800000, 28900000, 29500000, 30000000, 45000000].map(precio => ({ precio, anio: 2017, kilometraje: 140000 })));
+  assert.deepEqual(r.descartados.map(d => d.precio), [45000000]);
+  assert.equal(r.comparables.length, 4);
+});

@@ -75,7 +75,7 @@
     return saveRecordOriginal(t, data, editingId);
   };
 
-  const MENU = [['hoy', '☀️ Hoy en Costich'], ['alertas', '🔔 Alertas'], ['oportunidades', '🛒 Oportunidades'], ['bandeja', '💬 Bandeja'], ['publicacion', '🌐 Web y publicaciones']];
+  const MENU = Ops.menu = [['hoy', '☀️ Hoy en Costich'], ['alertas', '🔔 Alertas'], ['oportunidades', '🛒 Oportunidades'], ['bandeja', '💬 Bandeja'], ['publicacion', '🌐 Web y publicaciones']];
   const renderOriginal = render;
   render = function () {
     const mia = typeof section === 'string' && section.startsWith('ops:');

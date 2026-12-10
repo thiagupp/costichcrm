@@ -504,6 +504,79 @@
     };
   }
 
+  /**
+   * Tasación de una permuta a partir de comparables (avisos publicados, ventas propias o precios cargados a mano).
+   * Ajusta cada comparable por año y kilometraje, descarta valores atípicos y calcula:
+   *  - valor de mercado (mediana) y rango (percentiles 25–75)
+   *  - precio de reventa esperado según el estado de la unidad
+   *  - oferta máxima = reventa / (1 + margen) − acondicionamiento − gestoría − reparaciones
+   *  - oferta inicial sugerida (un escalón por debajo, para negociar)
+   * Todo en pesos; los comparables en dólares se convierten con tc (si falta, se descartan y se avisa).
+   */
+  function tasarPermuta(auto, comparables = [], params = {}, tc = null) {
+    const p = Object.assign({ margen_objetivo_pct: 12, acondicionamiento_ars: 450000, gestoria_ars: 350000, ajuste_anio_pct: 6, ajuste_10mil_km_pct: 1.2, descuento_inicial_pct: 6 }, params);
+    const FACTOR = { 'Muy bueno': 1, 'Bueno': 0.96, 'Regular': 0.9, 'Para reparar': 0.8 };
+    const faltan = [], descartados = [];
+    const anio = Number(auto.anio) || null, km = Number(auto.kilometraje) || null;
+    const ajustados = [];
+    for (const c of comparables) {
+      const base = aARS(Number(c.precio), c.moneda, tc);
+      if (!(base > 0)) { descartados.push(Object.assign({ motivo: c.moneda === 'USD' && !tc ? 'falta cotización del dólar' : 'sin precio' }, c)); continue; }
+      let f = 1;
+      if (anio && c.anio) f *= Math.pow(1 + p.ajuste_anio_pct / 100, anio - Number(c.anio));
+      if (km != null && c.kilometraje != null && c.kilometraje !== '') f *= 1 - Math.max(-0.15, Math.min(0.15, (km - Number(c.kilometraje)) / 10000 * p.ajuste_10mil_km_pct / 100));
+      // Las ventas propias son precio real cerrado; los avisos publicados suelen negociarse a la baja.
+      if (c.tipo !== 'venta propia') f *= 0.97;
+      ajustados.push(Object.assign({}, c, { precio_ars: Math.round(base), ajustado: Math.round(base * f), factor: Math.round(f * 1000) / 1000 }));
+    }
+    let usados = ajustados;
+    if (ajustados.length >= 4) {
+      const vals = ajustados.map(c => c.ajustado), q1 = percentil(vals, 0.25), q3 = percentil(vals, 0.75);
+      // Margen mínimo de ±15% de la mediana: con precios muy parecidos, el rango intercuartil solo descartaría valores normales.
+      const margen = Math.max(1.5 * (q3 - q1), 0.15 * percentil(vals, 0.5));
+      usados = ajustados.filter(c => c.ajustado >= q1 - margen && c.ajustado <= q3 + margen);
+      for (const c of ajustados) if (!usados.includes(c)) descartados.push(Object.assign({ motivo: 'precio atípico' }, c));
+    }
+    if (!usados.length) faltan.push('comparables con precio');
+    if (!anio) faltan.push('año de la unidad');
+    if (km == null) faltan.push('kilometraje');
+    const vals = usados.map(c => c.ajustado);
+    const mercado = vals.length ? Math.round(percentil(vals, 0.5)) : null;
+    const rango = vals.length ? { desde: Math.round(percentil(vals, 0.25)), hasta: Math.round(percentil(vals, 0.75)) } : null;
+    const factorEstado = FACTOR[auto.condicion] || FACTOR.Bueno;
+    const reparaciones = Number(auto.reparaciones_ars) || 0;
+    const gastos = p.acondicionamiento_ars + p.gestoria_ars + reparaciones;
+    const reventa = mercado != null ? Math.round(mercado * factorEstado) : null;
+    const redondear = v => Math.max(0, Math.floor(v / 50000) * 50000);
+    const ofertaMaxima = reventa != null ? redondear(reventa / (1 + p.margen_objetivo_pct / 100) - gastos) : null;
+    const ofertaInicial = ofertaMaxima != null ? redondear(ofertaMaxima * (1 - p.descuento_inicial_pct / 100)) : null;
+    const confianza = usados.length >= 5 ? 'alta' : usados.length >= 3 ? 'media' : usados.length ? 'baja' : null;
+    const pretendido = Number(auto.valor_pretendido) || null;
+    return {
+      moneda: 'ARS', tc, valor_mercado: mercado, rango, condicion: auto.condicion || 'Bueno', factor_estado: factorEstado, reventa_esperada: reventa,
+      gastos: { acondicionamiento: p.acondicionamiento_ars, gestoria: p.gestoria_ars, reparaciones, total: gastos },
+      margen_objetivo_pct: p.margen_objetivo_pct, oferta_maxima: ofertaMaxima, oferta_inicial: ofertaInicial,
+      diferencia_pretendido: pretendido && ofertaMaxima != null ? Math.round(pretendido - ofertaMaxima) : null,
+      confianza, comparables: usados, descartados, faltan, calculado_at: new Date().toISOString(),
+    };
+  }
+
+  /** Lee precios pegados de un listado: "$ 25.500.000", "25,5 millones", "US$ 18.000", "18 mil dólares". */
+  function extraerPrecios(texto) {
+    const out = [];
+    const re = /(u\$s|us\$|usd|u\$d|\$)?\s*(\d{1,3}(?:[.\s]\d{3})+|\d+(?:[.,]\d+)?)\s*(millones|millón|millon|mil|m\b)?\s*(d[oó]lares|usd)?/gi;
+    let m;
+    while ((m = re.exec(String(texto || '')))) {
+      const [, pre, numero, escala, post] = m;
+      let n = /^\d{1,3}(?:[.\s]\d{3})+$/.test(numero) ? Number(numero.replace(/[.\s]/g, '')) : Number(numero.replace(',', '.'));
+      const e = (escala || '').toLowerCase();
+      if (e.startsWith('mill') || e === 'm') n *= 1e6; else if (e === 'mil') n *= 1e3;
+      const usd = /u/i.test(pre || '') || !!post;
+      if (usd ? n >= 1000 && n <= 500000 : n >= 500000 && n <= 900000000) out.push({ precio: Math.round(n), moneda: usd ? 'USD' : 'ARS' });
+    }
+    return out;
+  }
+
   /** Cruza una oportunidad con búsquedas activas. Devuelve coincidencias explicadas. */
   function coincidencias(op, { leads = [], clientes = [], vehiculos = [], tc = null, calculo = null } = {}) {
     const out = [];
@@ -664,5 +737,5 @@
 
   return { TZ, norm, cap, partesAR, hoyAR, sumarDias, fechaLarga, parsearFecha, parsearHora, parsearMonto, detectarVehiculo, describirVehiculo, normalizarTelefono,
     detectarLocalidad, distanciaKm, LOCALIDADES, interpretar, resumirAcciones, fmtMonto, buscarClientes, normalizarUrl, origenDeUrl, parsearAviso, posibleDuplicado,
-    bajaDePrecio, calcularCompra, coincidencias, alertasOperativas, alertasAdministracion, numeroALetras, slugVehiculo, textoPublicacion, extraerNombre, detectarPalabraClave };
+    bajaDePrecio, calcularCompra, coincidencias, alertasOperativas, alertasAdministracion, numeroALetras, tasarPermuta, extraerPrecios, slugVehiculo, textoPublicacion, extraerNombre, detectarPalabraClave };
 });

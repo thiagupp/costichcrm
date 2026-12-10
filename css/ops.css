@@ -10,7 +10,8 @@ dialog.ops-sheet::backdrop{background:#000a;backdrop-filter:blur(2px)}
 .ops-sheet-head{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--ops-line);position:sticky;top:0;background:var(--ops-bg);z-index:2;padding-top:max(14px,env(safe-area-inset-top))}
 .ops-sheet-head h2{margin:0;font-size:17px;flex:1}
 .ops-x{background:none;border:0;color:var(--ops-muted);font-size:26px;line-height:1;cursor:pointer;padding:4px 8px}
-.ops-sheet-body{padding:16px;display:grid;gap:14px;overflow:auto}
+.ops-sheet-body{padding:16px;display:grid;grid-template-columns:minmax(0,1fr);gap:14px;overflow:auto}
+.ops-form>*{min-width:0}
 .ops-mic{width:84px;height:84px;border-radius:50%;border:0;margin:4px auto;display:grid;place-items:center;font-size:34px;background:#26262b;color:#fff;cursor:pointer;box-shadow:0 0 0 1px var(--ops-line)}
 .ops-mic.on{background:var(--ops-red);animation:opsPulse 1.2s infinite}
 @keyframes opsPulse{0%{box-shadow:0 0 0 0 #d6303c88}70%{box-shadow:0 0 0 18px #d6303c00}100%{box-shadow:0 0 0 0 #d6303c00}}
