@@ -186,3 +186,26 @@ test('tasador: con precios muy parecidos no descarta valores normales', () => {
   assert.deepEqual(r.descartados.map(d => d.precio), [45000000]);
   assert.equal(r.comparables.length, 4);
 });
+
+test('posventa: seguimiento, service, cumpleaños y respeto de la baja', () => {
+  // AHORA = 9/12/2026
+  const clientes = [{ id: 'a', nombre: 'Ana Gómez', fecha_nacimiento: '1990-12-09' }, { id: 'b', nombre: 'Beto Ruiz' }, { id: 'c', nombre: 'Caro', no_contactar: true, fecha_nacimiento: '1985-12-09' }];
+  const vehiculos = [{ id: 'v1', marca: 'Ford', modelo: 'Ranger' }, { id: 'v2', marca: 'Fiat', modelo: 'Cronos' }];
+  const ventas = [
+    { id: 's1', cliente: 'a', vehiculo: 'v1', fecha: '2026-11-05', estado: 'Concretada' }, // 34 días → seguimiento a los 30 (hace 4 días)
+    { id: 's2', cliente: 'b', vehiculo: 'v2', fecha: '2026-06-03', estado: 'Concretada' }, // 6 meses el 3/12 → service
+    { id: 's3', cliente: 'b', vehiculo: 'v2', fecha: '2025-12-01', estado: 'Concretada' }, // 12 meses el 1/12 → service 1 año
+    { id: 's4', cliente: 'b', vehiculo: 'v2', fecha: '2026-01-01', estado: 'Concretada' }, // 11 meses: nada
+    { id: 's5', cliente: 'c', vehiculo: 'v1', fecha: '2026-11-05', estado: 'Concretada' }, // pidió no ser contactado
+    { id: 's6', cliente: 'a', vehiculo: 'v1', fecha: '2026-11-05', estado: 'Cancelada' }];
+  const a = L.alertasPosventa({ ahora: AHORA, ventas, clientes, vehiculos });
+  const claves = a.map(x => x.clave_unica).sort();
+  assert.deepEqual(claves, ['cumple:a:2026', 'posventa:s1:30', 'service:s2:6', 'service:s3:12'].sort());
+  const seg = a.find(x => x.clave_unica === 'posventa:s1:30');
+  assert.equal(seg.datos.cliente_id, 'a');
+  assert.match(seg.datos.mensaje, /^Hola Ana,.*Ford Ranger/);
+  assert.match(a.find(x => x.clave_unica === 'service:s3:12').titulo, /cumple 1 año/);
+  // configurable: sin cumpleaños y service anual
+  const b = L.alertasPosventa({ ahora: AHORA, ventas, clientes, vehiculos, params: { posventa: { cumpleanios: false, service_meses: 12 } } });
+  assert.deepEqual(b.map(x => x.clave_unica).sort(), ['posventa:s1:30', 'service:s3:12']);
+});

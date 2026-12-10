@@ -133,6 +133,7 @@
   };
   Ops.generarAlertasOperativas = async () => {
     const lista = L.alertasOperativas({ vehiculos: state.vehiculos, tareas: state.tareas, consultas: Ops.datos.consultas, params: Ops.datos.parametros });
+    lista.push(...L.alertasPosventa({ ventas: state.ventas, clientes: state.clientes, vehiculos: state.vehiculos, params: Ops.datos.parametros }));
     const adm = Ops.admin;
     if (adm && adm.cargado && !adm.falta) lista.push(...L.alertasAdministracion({ consignaciones: adm.consignaciones, expedientes: adm.expedientes, comisiones: adm.comisiones, ventas: state.ventas, vehiculos: state.vehiculos, params: Ops.datos.parametros }));
     return Ops.crearAlertas(lista);

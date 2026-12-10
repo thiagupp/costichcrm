@@ -619,6 +619,55 @@
    * ventas sin transferencia iniciada y comisiones impagas. clave_unica evita repetir el mismo aviso.
    * Los avisos no incluyen montos: las alertas las ve todo el equipo.
    */
+  /**
+   * Recordatorios de posventa: "¿cómo te fue?" a los N días, service cada M meses (hasta 3 años) y cumpleaños.
+   * Solo avisa dentro de una ventana desde la fecha (para no llenar de avisos viejos), salta a quien pidió no ser
+   * contactado y deja un mensaje sugerido: el equipo lo revisa y lo envía por WhatsApp (nada se manda solo).
+   */
+  function alertasPosventa({ ventas = [], clientes = [], vehiculos = [], params = {}, ahora } = {}) {
+    const hoy = hoyAR(ahora), out = [];
+    const p = Object.assign({ seguimiento_dias: 30, service_meses: 6, cumpleanios: true, ventana_dias: 14 }, params.posventa || {});
+    const dif = f => Math.round((new Date(hoy) - new Date(f)) / 864e5); // días desde f (positivo = ya pasó)
+    const enVentana = f => { const d = dif(f); return d >= 0 && d <= p.ventana_dias; };
+    const sumarMeses = (f, m) => { const [y, mm, d] = f.split('-').map(Number); const t = new Date(Date.UTC(y, mm - 1 + m, 1)); const ultimo = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 0)).getUTCDate(); return iso(t.getUTCFullYear(), t.getUTCMonth() + 1, Math.min(d, ultimo)); };
+    const pila = n => String(n || '').trim().split(/\s+/)[0] || '';
+    const cli = id => clientes.find(c => c.id === id);
+    const contactable = c => c && !c.no_contactar;
+    // Una sola venta válida por cliente y unidad (la más reciente)
+    const validas = ventas.filter(v => v.estado !== 'Cancelada' && v.fecha && v.cliente);
+    for (const v of validas) {
+      const c = cli(v.cliente); if (!contactable(c)) continue;
+      const x = vehiculos.find(u => u.id === v.vehiculo), modelo = x ? [x.marca, x.modelo].filter(Boolean).join(' ') : '', tu = modelo ? 'tu ' + modelo : 'el auto', su = modelo ? 'su ' + modelo : 'el auto';
+      const fecha = String(v.fecha).slice(0, 10), nombre = pila(c.nombre);
+      if (p.seguimiento_dias > 0) {
+        const f = sumarDias(fecha, p.seguimiento_dias);
+        if (enVentana(f)) out.push({ tipo: 'posventa_seguimiento', prioridad: 'normal', titulo: 'Posventa: preguntale a ' + c.nombre + ' cómo le va con ' + su, detalle: 'Compró hace ' + dif(fecha) + ' días. Un mensaje corto suma confianza y referidos.', entidad: 'clientes', entidad_id: c.id, clave_unica: 'posventa:' + v.id + ':' + p.seguimiento_dias,
+          datos: { cliente_id: c.id, venta_id: v.id, mensaje: 'Hola ' + nombre + ', ¿cómo estás? Te escribo de Costich Automotores. ¿Cómo te está yendo con ' + tu + '? Si necesitás algo, acá estamos. ¡Saludos!' } });
+      }
+      if (p.service_meses > 0) {
+        for (let m = p.service_meses; m <= 36; m += p.service_meses) {
+          const f = sumarMeses(fecha, m);
+          if (!enVentana(f)) continue;
+          out.push({ tipo: 'posventa_service', prioridad: 'normal', titulo: 'Service: ' + (modelo || 'el auto') + ' de ' + c.nombre + ' cumple ' + (m % 12 === 0 ? m / 12 + (m === 12 ? ' año' : ' años') : m + ' meses'), detalle: 'Recordale el service o la revisión. Buena excusa para saber si piensa cambiar el auto.', entidad: 'clientes', entidad_id: c.id, clave_unica: 'service:' + v.id + ':' + m,
+            datos: { cliente_id: c.id, venta_id: v.id, mensaje: 'Hola ' + nombre + ', ¿cómo va todo? Te escribo de Costich Automotores: ya pasaron ' + (m % 12 === 0 ? (m === 12 ? 'un año' : m / 12 + ' años') : m + ' meses') + ' desde que te llevaste ' + tu + '. Es buen momento para el service. Si querés, te recomendamos dónde hacerlo. ¡Saludos!' } });
+        }
+      }
+    }
+    if (p.cumpleanios) {
+      const [y] = hoy.split('-');
+      for (const c of clientes) {
+        if (!contactable(c) || !c.fecha_nacimiento) continue;
+        const [, mm, dd] = String(c.fecha_nacimiento).slice(0, 10).split('-');
+        const f = y + '-' + mm + '-' + (mm === '02' && dd === '29' ? '28' : dd);
+        const d = dif(f);
+        if (d < 0 || d > 1) continue; // el día del cumpleaños (o al día siguiente si no se abrió el CRM)
+        out.push({ tipo: 'cumpleanios', prioridad: 'normal', titulo: (d === 0 ? 'Hoy cumple años ' : 'Ayer cumplió años ') + c.nombre, detalle: 'Un saludo personal mantiene el vínculo.', entidad: 'clientes', entidad_id: c.id, clave_unica: 'cumple:' + c.id + ':' + y,
+          datos: { cliente_id: c.id, mensaje: '¡Feliz cumpleaños, ' + pila(c.nombre) + '! Te saludamos desde Costich Automotores. Que tengas un gran día.' } });
+      }
+    }
+    return out;
+  }
+
   /** Importe en letras para documentos: 1250000 → "un millón doscientos cincuenta mil". Centavos como "con 50/100". */
   function numeroALetras(valor) {
     const U = ['', 'un', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve', 'diez', 'once', 'doce', 'trece', 'catorce', 'quince', 'dieciséis', 'diecisiete', 'dieciocho', 'diecinueve', 'veinte', 'veintiún', 'veintidós', 'veintitrés', 'veinticuatro', 'veinticinco', 'veintiséis', 'veintisiete', 'veintiocho', 'veintinueve'];
@@ -737,5 +786,5 @@
 
   return { TZ, norm, cap, partesAR, hoyAR, sumarDias, fechaLarga, parsearFecha, parsearHora, parsearMonto, detectarVehiculo, describirVehiculo, normalizarTelefono,
     detectarLocalidad, distanciaKm, LOCALIDADES, interpretar, resumirAcciones, fmtMonto, buscarClientes, normalizarUrl, origenDeUrl, parsearAviso, posibleDuplicado,
-    bajaDePrecio, calcularCompra, coincidencias, alertasOperativas, alertasAdministracion, numeroALetras, tasarPermuta, extraerPrecios, slugVehiculo, textoPublicacion, extraerNombre, detectarPalabraClave };
+    bajaDePrecio, calcularCompra, coincidencias, alertasOperativas, alertasAdministracion, alertasPosventa, numeroALetras, tasarPermuta, extraerPrecios, slugVehiculo, textoPublicacion, extraerNombre, detectarPalabraClave };
 });

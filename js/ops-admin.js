@@ -437,15 +437,20 @@
     ['avisos', 'consignacion_dias', 'Consignación: avisar … días antes de que venza', 7],
     ['avisos', 'expediente_dias', 'Trámite: avisar … días antes de la fecha límite', 3],
     ['avisos', 'transferencia_dias', 'Venta sin transferencia iniciada: avisar a los … días', 7],
-    ['avisos', 'comision_dias', 'Comisión sin pagar: avisar a los … días', 30]
+    ['avisos', 'comision_dias', 'Comisión sin pagar: avisar a los … días', 30],
+    ['posventa', 'seguimiento_dias', 'Posventa: preguntar cómo le va a los … días de la compra (0 = no)', 30],
+    ['posventa', 'service_meses', 'Service: recordar cada … meses desde la compra (0 = no)', 6],
+    ['posventa', 'cumpleanios', 'Cumpleaños de clientes: …', true, 'si/no']
   ];
   const valorAviso = ([clave, campo, , def]) => { const v = ((Ops.datos.parametros || {})[clave] || {})[campo]; return v == null ? def : v; };
+  const textoAviso = a => a[2].replace('…', a[4] === 'si/no' ? (valorAviso(a) ? 'avisar' : 'no avisar') : valorAviso(a));
   function configurarAvisos() {
-    const campos = AVISOS.map((a, i) => ['a' + i, a[2], 'number']);
-    const valores = Object.fromEntries(AVISOS.map((a, i) => ['a' + i, valorAviso(a)]));
+    const campos = AVISOS.map((a, i) => a[4] === 'si/no' ? ['a' + i, a[2].replace(': …', ''), 'select', [['1', 'Avisar'], ['0', 'No avisar']]] : ['a' + i, a[2], 'number']);
+    const valores = Object.fromEntries(AVISOS.map((a, i) => ['a' + i, a[4] === 'si/no' ? (valorAviso(a) ? '1' : '0') : valorAviso(a)]));
     hoja('Configurar avisos', campos, valores, async o => {
       const nuevos = {};
-      AVISOS.forEach(([clave, campo], i) => {
+      AVISOS.forEach(([clave, campo, , , tipo], i) => {
+        if (tipo === 'si/no') { nuevos[clave] = Object.assign({}, (Ops.datos.parametros || {})[clave] || {}, nuevos[clave] || {}, { [campo]: o['a' + i] === '1' }); return; }
         const n = o['a' + i];
         if (n == null || !(n >= 0) || n > 3650) throw Error('Revisá los valores: tienen que ser números entre 0 y 3650.');
         nuevos[clave] = Object.assign({}, (Ops.datos.parametros || {})[clave] || {}, nuevos[clave] || {}, { [campo]: Math.round(n) });
@@ -453,7 +458,7 @@
       for (const [clave, valor] of Object.entries(nuevos)) await Ops.q(db.from('parametros').upsert({ clave, valor }, { onConflict: 'clave' }).select('clave').maybeSingle());
       Object.assign(Ops.datos.parametros, nuevos);
       // Si cambió un umbral que forma parte de la clave del aviso, el aviso anterior queda resuelto para no duplicarlo.
-      const umbral = { stock_demorado: ':' + nuevos.stock.dias_alerta, comision_impaga: ':' + nuevos.avisos.comision_dias };
+      const umbral = { stock_demorado: ':' + nuevos.stock.dias_alerta, comision_impaga: ':' + nuevos.avisos.comision_dias, posventa_seguimiento: ':' + nuevos.posventa.seguimiento_dias };
       for (const al of Ops.alertasActivas()) if (umbral[al.tipo] && !al.clave_unica.endsWith(umbral[al.tipo])) await Ops.actualizarAlerta(al, { estado: 'Resuelta' }).catch(() => {});
       const n = await Ops.generarAlertasOperativas();
       Ops.toast('Avisos actualizados' + (n ? ' · ' + n + ' alertas nuevas' : '')); render();
@@ -466,6 +471,6 @@
     if (head && Ops.esAdmin()) head.append(btn('⚙ Configurar avisos', 'sm ghost', configurarAvisos));
     const page = root.querySelector('.ops-page');
     if (page) page.insertBefore(h('div', { class: 'ops-card' }, h('h3', { style: 'margin-top:0' }, 'Qué se avisa'),
-      h('p', { class: 'ops-muted', style: 'font-size:13px;margin:0' }, AVISOS.map(a => a[2].replace('…', valorAviso(a))).join(' · '))), page.children[2] || null);
+      h('p', { class: 'ops-muted', style: 'font-size:13px;margin:0' }, AVISOS.map(textoAviso).join(' · '))), page.children[2] || null);
   };
 })();
