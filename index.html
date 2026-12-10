@@ -443,6 +443,7 @@ function salesListing(root){
  const edit=el('button',{type:'button',class:'btn secondary sales-edit'},'Editar');
  edit.onclick=()=>openForm(v);
  rowActions.append(edit);
+ if(window.Ops&&Ops.documentosVenta&&v.estado!=='Cancelada'){const docs=el('button',{type:'button',class:'btn secondary sales-edit'},'📄 Documentos');docs.onclick=()=>Ops.documentosVenta(v);rowActions.append(docs)}
  control.append(rowActions);
  if(v.estado!=='Cancelada'){const annul=el('button',{class:'sales-annul'},'⊘  Anular');annul.onclick=async()=>{if(!confirm('¿Anular esta venta? El vehículo volverá a disponible si no tiene otra venta activa.'))return;annul.disabled=true;try{await saveRecord('ventas',{estado:'Cancelada'},v.id)}catch(e){alert(safeError(e));annul.disabled=false}};rowActions.append(annul)}row.append(control);body.append(row)});
  if(!list.length){const tr=el('tr'),td=el('td',{colspan:'9',class:'sales-empty'},'Todavía no hay ventas registradas para este período.');tr.append(td);body.append(tr)}wrap.append(table)
@@ -755,4 +756,5 @@ initSession().catch(err=>authMessage(safeError(err)));
 if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'}).then(reg=>{reg.update().catch(()=>{});document.addEventListener('visibilitychange',()=>{if(!document.hidden)reg.update().catch(()=>{})})}).catch(err=>console.warn('PWA registration unavailable',err)))}
 </script>
 <script src="js/costich-logic.js"></script><script src="js/ops-core.js"></script><script src="js/ops-asistente.js"></script><script src="js/ops-oportunidades.js"></script><script src="js/ops-bandeja.js"></script><script src="js/ops-web.js"></script><script src="js/ops-admin.js"></script>
+<script src="js/ops-documentos.js"></script>
 </body></html>

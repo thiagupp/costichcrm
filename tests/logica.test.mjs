@@ -155,3 +155,8 @@ test('avisos de administración: consignaciones, trámites, transferencias y com
   const b = L.alertasAdministracion({ ahora: AHORA, vehiculos, consignaciones: [{ id: 'k1', vehiculo_id: 'v1', estado: 'Activa', vence: '2026-12-12' }], params: { avisos: { consignacion_dias: 2 } } });
   assert.equal(b.length, 0);
 });
+
+test('importes en letras para documentos', () => {
+  const casos = { 1: 'un', 21: 'veintiún', 100: 'cien', 115: 'ciento quince', 31500: 'treinta y un mil quinientos', 1000000: 'un millón', 1250000: 'un millón doscientos cincuenta mil', 35000000: 'treinta y cinco millones', 1500000000: 'mil quinientos millones', 12345.5: 'doce mil trescientos cuarenta y cinco con 50/100' };
+  for (const [n, t] of Object.entries(casos)) assert.equal(L.numeroALetras(Number(n)), t, n);
+});

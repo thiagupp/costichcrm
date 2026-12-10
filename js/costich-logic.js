@@ -546,6 +546,34 @@
    * ventas sin transferencia iniciada y comisiones impagas. clave_unica evita repetir el mismo aviso.
    * Los avisos no incluyen montos: las alertas las ve todo el equipo.
    */
+  /** Importe en letras para documentos: 1250000 → "un millón doscientos cincuenta mil". Centavos como "con 50/100". */
+  function numeroALetras(valor) {
+    const U = ['', 'un', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve', 'diez', 'once', 'doce', 'trece', 'catorce', 'quince', 'dieciséis', 'diecisiete', 'dieciocho', 'diecinueve', 'veinte', 'veintiún', 'veintidós', 'veintitrés', 'veinticuatro', 'veinticinco', 'veintiséis', 'veintisiete', 'veintiocho', 'veintinueve'];
+    const D = ['', '', '', 'treinta', 'cuarenta', 'cincuenta', 'sesenta', 'setenta', 'ochenta', 'noventa'];
+    const C = ['', 'ciento', 'doscientos', 'trescientos', 'cuatrocientos', 'quinientos', 'seiscientos', 'setecientos', 'ochocientos', 'novecientos'];
+    const menorMil = n => {
+      if (n === 0) return '';
+      if (n === 100) return 'cien';
+      const c = Math.floor(n / 100), r = n % 100;
+      const resto = r < 30 ? U[r] : D[Math.floor(r / 10)] + (r % 10 ? ' y ' + U[r % 10] : '');
+      return [C[c], resto].filter(Boolean).join(' ');
+    };
+    const num = Math.abs(Number(valor) || 0), entero = Math.floor(num + 1e-9), cent = Math.round((num - entero) * 100);
+    if (entero === 0) return 'cero' + (cent ? ' con ' + String(cent).padStart(2, '0') + '/100' : '');
+    const partes = [];
+    const milesMillon = Math.floor(entero / 1e9), millones = Math.floor((entero % 1e9) / 1e6), miles = Math.floor((entero % 1e6) / 1e3), resto = entero % 1e3;
+    const millonesTotal = milesMillon * 1000 + millones;
+    if (millonesTotal) {
+      const t = milesMillon ? (milesMillon === 1 ? 'mil' : menorMil(milesMillon) + ' mil') + (millones ? ' ' + menorMil(millones) : '') : menorMil(millones);
+      partes.push(millonesTotal === 1 ? 'un millón' : t + ' millones');
+    }
+    if (miles) partes.push(miles === 1 ? 'mil' : menorMil(miles) + ' mil');
+    if (resto) partes.push(menorMil(resto));
+    let txt = partes.join(' ');
+    if (resto % 10 === 1 && resto % 100 !== 11 && !miles && !millonesTotal && entero === 1) txt = 'un';
+    return txt + (cent ? ' con ' + String(cent).padStart(2, '0') + '/100' : '');
+  }
+
   function alertasAdministracion({ consignaciones = [], expedientes = [], ventas = [], vehiculos = [], comisiones = [], params = {}, ahora } = {}) {
     const hoy = hoyAR(ahora), out = [];
     const a = Object.assign({ consignacion_dias: 7, expediente_dias: 3, transferencia_dias: 7, comision_dias: 30 }, params.avisos || {});
@@ -636,5 +664,5 @@
 
   return { TZ, norm, cap, partesAR, hoyAR, sumarDias, fechaLarga, parsearFecha, parsearHora, parsearMonto, detectarVehiculo, describirVehiculo, normalizarTelefono,
     detectarLocalidad, distanciaKm, LOCALIDADES, interpretar, resumirAcciones, fmtMonto, buscarClientes, normalizarUrl, origenDeUrl, parsearAviso, posibleDuplicado,
-    bajaDePrecio, calcularCompra, coincidencias, alertasOperativas, alertasAdministracion, slugVehiculo, textoPublicacion, extraerNombre, detectarPalabraClave };
+    bajaDePrecio, calcularCompra, coincidencias, alertasOperativas, alertasAdministracion, numeroALetras, slugVehiculo, textoPublicacion, extraerNombre, detectarPalabraClave };
 });
