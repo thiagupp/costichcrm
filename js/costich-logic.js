@@ -541,6 +541,54 @@
   }
 
   /** Alertas operativas calculadas sobre los datos cargados (sin duplicar: cada una tiene clave única). */
+  /**
+   * Avisos de administración: consignaciones que vencen o hay que liquidar, trámites vencidos u observados,
+   * ventas sin transferencia iniciada y comisiones impagas. clave_unica evita repetir el mismo aviso.
+   * Los avisos no incluyen montos: las alertas las ve todo el equipo.
+   */
+  function alertasAdministracion({ consignaciones = [], expedientes = [], ventas = [], vehiculos = [], comisiones = [], params = {}, ahora } = {}) {
+    const hoy = hoyAR(ahora), out = [];
+    const a = Object.assign({ consignacion_dias: 7, expediente_dias: 3, transferencia_dias: 7, comision_dias: 30 }, params.avisos || {});
+    const dif = f => Math.round((new Date(String(f).slice(0, 10)) - new Date(hoy)) / 864e5);
+    const veh = id => vehiculos.find(v => v.id === id);
+    const nombre = id => { const v = veh(id); return v ? describirVehiculo(v) : 'Unidad'; };
+    const cuando = d => (d < 0 ? 'venció hace ' + -d + (d === -1 ? ' día' : ' días') : d === 0 ? 'vence hoy' : 'vence en ' + d + (d === 1 ? ' día' : ' días'));
+    for (const k of consignaciones) {
+      if (k.estado !== 'Activa') continue;
+      const v = veh(k.vehiculo_id);
+      if (v && v.estado === 'Vendido') {
+        out.push({ tipo: 'consignacion_liquidar', prioridad: 'alta', titulo: 'Liquidar al dueño: ' + nombre(k.vehiculo_id) + ' ya se vendió', detalle: 'Registrá la liquidación en Consignaciones para cerrar el acuerdo con ' + (k.propietario_nombre || 'el dueño') + '.', entidad: 'consignaciones', entidad_id: k.id, clave_unica: 'consig-liq:' + k.id });
+        continue;
+      }
+      if (k.vence) {
+        const d = dif(k.vence);
+        if (d <= a.consignacion_dias) out.push({ tipo: 'consignacion_vence', prioridad: d <= 2 ? 'alta' : 'normal', titulo: 'Consignación de ' + nombre(k.vehiculo_id) + ' ' + cuando(d), detalle: 'Renová el acuerdo con ' + (k.propietario_nombre || 'el dueño') + ', ajustá el precio o coordiná la devolución.', entidad: 'consignaciones', entidad_id: k.id, clave_unica: 'consig:' + k.id + ':' + k.vence + (d < 0 ? ':vencida' : '') });
+      }
+    }
+    for (const x of expedientes) {
+      if (x.estado === 'Listo') continue;
+      const que = x.tipo + (x.vehiculo_id ? ' · ' + nombre(x.vehiculo_id) : '');
+      if (x.estado === 'Observado') out.push({ tipo: 'tramite_observado', prioridad: 'alta', titulo: 'Trámite observado: ' + que, detalle: 'El registro o la gestoría marcó un problema. Revisá las notas del expediente.', entidad: 'expedientes', entidad_id: x.id, clave_unica: 'exp-obs:' + x.id + ':' + String(x.updated_at || '').slice(0, 10) });
+      if (x.vence) {
+        const d = dif(x.vence);
+        const pasos = Array.isArray(x.checklist) && x.checklist.length ? ' · ' + x.checklist.filter(i => i.ok).length + '/' + x.checklist.length + ' pasos' : '';
+        if (d <= a.expediente_dias) out.push({ tipo: 'tramite_vence', prioridad: d <= 0 ? 'alta' : 'normal', titulo: que + ': ' + cuando(d), detalle: 'Estado: ' + x.estado + pasos + '.', entidad: 'expedientes', entidad_id: x.id, clave_unica: 'exp:' + x.id + ':' + x.vence + (d < 0 ? ':vencido' : '') });
+      }
+    }
+    const desde = sumarDias(hoy, -120), limite = sumarDias(hoy, -a.transferencia_dias);
+    for (const v of ventas) {
+      if (v.estado === 'Cancelada' || !v.fecha || v.fecha < desde || v.fecha > limite) continue;
+      if (expedientes.some(x => x.venta_id === v.id && x.tipo === 'Transferencia')) continue;
+      out.push({ tipo: 'transferencia_pendiente', prioridad: 'normal', titulo: 'Venta sin transferencia iniciada: ' + nombre(v.vehiculo), detalle: 'Se vendió el ' + String(v.fecha).split('-').reverse().join('/') + '. Iniciá el expediente para no demorar la entrega de papeles.', entidad: 'ventas', entidad_id: v.id, clave_unica: 'transf:' + v.id });
+    }
+    for (const c of comisiones) {
+      if (c.estado !== 'Pendiente' || !c.created_at) continue;
+      const d = -dif(String(c.created_at).slice(0, 10));
+      if (d >= a.comision_dias) out.push({ tipo: 'comision_impaga', prioridad: 'normal', titulo: 'Comisión pendiente de pago hace ' + d + ' días', detalle: 'Revisala en Comisiones y registrá el pago cuando lo hagas.', entidad: 'comisiones', entidad_id: c.id, clave_unica: 'com:' + c.id + ':' + a.comision_dias });
+    }
+    return out;
+  }
+
   function alertasOperativas({ vehiculos = [], tareas = [], consultas = [], params = {}, ahora } = {}) {
     const hoy = hoyAR(ahora), out = [];
     const diasStock = (params.stock && params.stock.dias_alerta) || 60;
@@ -588,5 +636,5 @@
 
   return { TZ, norm, cap, partesAR, hoyAR, sumarDias, fechaLarga, parsearFecha, parsearHora, parsearMonto, detectarVehiculo, describirVehiculo, normalizarTelefono,
     detectarLocalidad, distanciaKm, LOCALIDADES, interpretar, resumirAcciones, fmtMonto, buscarClientes, normalizarUrl, origenDeUrl, parsearAviso, posibleDuplicado,
-    bajaDePrecio, calcularCompra, coincidencias, alertasOperativas, slugVehiculo, textoPublicacion, extraerNombre, detectarPalabraClave };
+    bajaDePrecio, calcularCompra, coincidencias, alertasOperativas, alertasAdministracion, slugVehiculo, textoPublicacion, extraerNombre, detectarPalabraClave };
 });

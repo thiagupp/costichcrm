@@ -124,3 +124,34 @@ test('palabra clave Erick', () => {
   assert.equal(d('Hey Erick anotá a Martín Pérez').resto, 'anotá a Martín Pérez');
   for (const t of ['anotá a Eric González', 'Erika', 'América', 'qué tengo hoy', 'Ericsson', '']) assert.equal(d(t).activado, false, t);
 });
+
+test('avisos de administración: consignaciones, trámites, transferencias y comisiones', () => {
+  const vehiculos = [{ id: 'v1', marca: 'Ford', modelo: 'Ranger', estado: 'Disponible' }, { id: 'v2', marca: 'Fiat', modelo: 'Cronos', estado: 'Vendido' }, { id: 'v3', marca: 'VW', modelo: 'Amarok', estado: 'Disponible' }];
+  const a = L.alertasAdministracion({ ahora: AHORA, vehiculos,
+    consignaciones: [
+      { id: 'k1', vehiculo_id: 'v1', estado: 'Activa', vence: '2026-12-12', propietario_nombre: 'Raúl' }, // vence en 3 días
+      { id: 'k2', vehiculo_id: 'v2', estado: 'Activa', vence: '2027-02-01' },                            // vendido → liquidar
+      { id: 'k3', vehiculo_id: 'v3', estado: 'Activa', vence: '2027-01-30' },                            // lejos: sin aviso
+      { id: 'k4', vehiculo_id: 'v3', estado: 'Devuelta', vence: '2026-12-01' }],                         // cerrada: sin aviso
+    expedientes: [
+      { id: 'e1', tipo: 'Transferencia', estado: 'En trámite', vehiculo_id: 'v2', venta_id: 's1', vence: '2026-12-08', checklist: [{ t: 'a', ok: true }, { t: 'b', ok: false }] },
+      { id: 'e2', tipo: 'VTV', estado: 'Observado', updated_at: '2026-12-09T10:00:00Z' },
+      { id: 'e3', tipo: 'Informe de dominio', estado: 'Listo', vence: '2026-12-01' }],
+    ventas: [
+      { id: 's1', vehiculo: 'v2', fecha: '2026-11-20', estado: 'Concretada' },  // tiene expediente
+      { id: 's2', vehiculo: 'v3', fecha: '2026-11-25', estado: 'Concretada' },  // sin transferencia → aviso
+      { id: 's3', vehiculo: 'v3', fecha: '2026-12-07', estado: 'Concretada' },  // reciente: todavía no
+      { id: 's4', vehiculo: 'v3', fecha: '2026-11-01', estado: 'Cancelada' }],
+    comisiones: [{ id: 'c1', estado: 'Pendiente', monto: 500000, created_at: '2026-10-20T12:00:00Z' }, { id: 'c2', estado: 'Pagada', created_at: '2026-09-01T12:00:00Z' }] });
+  const por = Object.fromEntries(a.map(x => [x.clave_unica, x]));
+  assert.deepEqual(Object.keys(por).sort(), ['com:c1:30', 'consig-liq:k2', 'consig:k1:2026-12-12', 'exp-obs:e2:2026-12-09', 'exp:e1:2026-12-08:vencido', 'transf:s2'].sort());
+  assert.match(por['consig:k1:2026-12-12'].titulo, /vence en 3 días/);
+  assert.equal(por['consig-liq:k2'].prioridad, 'alta');
+  assert.match(por['exp:e1:2026-12-08:vencido'].titulo, /venció hace 1 día/);
+  assert.match(por['exp:e1:2026-12-08:vencido'].detalle, /1\/2 pasos/);
+  assert.match(por['com:c1:30'].titulo, /hace 50 días/);
+  assert.ok(a.every(x => !/500\.000|500000/.test(x.titulo + x.detalle)), 'los avisos no muestran montos');
+  // días configurables
+  const b = L.alertasAdministracion({ ahora: AHORA, vehiculos, consignaciones: [{ id: 'k1', vehiculo_id: 'v1', estado: 'Activa', vence: '2026-12-12' }], params: { avisos: { consignacion_dias: 2 } } });
+  assert.equal(b.length, 0);
+});

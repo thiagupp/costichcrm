@@ -102,7 +102,11 @@
     }
   };
   const loadPrev = loadRemote;
-  loadRemote = async function () { await loadPrev(); try { await cargar(); } catch (e) { console.warn('CostichCRM admin', e); } render(); };
+  loadRemote = async function () {
+    await loadPrev();
+    try { await cargar(); if (A.cargado && !A.falta && Ops.generarAlertasOperativas) await Ops.generarAlertasOperativas(); } catch (e) { console.warn('CostichCRM admin', e); }
+    render();
+  };
 
   function avisoTablas(root) {
     if (!A.falta) return false;
@@ -286,7 +290,7 @@
     const r = reglaComision();
     hoja('Regla de comisión sugerida', [['base', 'Se calcula sobre', 'select', [['ganancia', 'Ganancia (precio − costo)'], ['precio', 'Precio de venta']]], ['porcentaje', 'Porcentaje', 'number']], r, async o => {
       if (o.porcentaje == null || o.porcentaje < 0 || o.porcentaje > 100) throw Error('El porcentaje va de 0 a 100.');
-      await Ops.q(db.from('parametros').upsert({ clave: 'comisiones', valor: { base: o.base, porcentaje: o.porcentaje } }).select('clave').maybeSingle());
+      await Ops.q(db.from('parametros').upsert({ clave: 'comisiones', valor: { base: o.base, porcentaje: o.porcentaje } }, { onConflict: 'clave' }).select('clave').maybeSingle());
       Ops.datos.parametros.comisiones = { base: o.base, porcentaje: o.porcentaje }; Ops.toast('Regla actualizada (solo cambia las sugerencias)'); render();
     });
   }
@@ -413,4 +417,55 @@
       return h('div', {}, caja, x && Ops.esAdmin() ? h('div', { class: 'ops-row' }, btn('Eliminar expediente', 'sm ghost', async () => { try { if (await borrarFila('expedientes', x.id, '¿Eliminar este expediente?')) { document.querySelector('dialog[open]')?.close(); await refrescar(); } } catch (e) { Ops.err(e); } })) : null);
     });
   }
+
+  // ═════════ Abrir desde una alerta ═════════
+  Ops.secciones.consignaciones.abrir = id => { Ops.irA('ops:consignaciones'); const k = A.consignaciones.find(x => x.id === id); if (!k) return; const v = Ops.vehiculo(k.vehiculo_id); const venta = v && v.estado === 'Vendido' ? ventasValidas().find(x => x.vehiculo === v.id) : null; if (venta && k.estado === 'Activa') liquidar(k, venta); else editarConsignacion(k); };
+  Ops.secciones.expedientes.abrir = id => { Ops.irA('ops:expedientes'); const x = A.expedientes.find(e => e.id === id); if (x) editarExpediente(x); };
+  Ops.secciones.expedientes.iniciarTransferencia = ventaId => {
+    Ops.irA('ops:expedientes');
+    const v = state.ventas.find(x => x.id === ventaId); if (!v) return;
+    const ya = A.expedientes.find(x => x.venta_id === v.id && x.tipo === 'Transferencia'); if (ya) return editarExpediente(ya);
+    editarExpediente(null, { tipo: 'Transferencia', venta_id: v.id, vehiculo_id: v.vehiculo || null, cliente_id: v.cliente || null, responsable_id: v.vendedor_id || (Ops.usuario() || {}).id, vence: L.sumarDias(L.hoyAR(), 30) });
+  };
+  Ops.secciones.comisiones.abrir = () => Ops.irA('ops:comisiones');
+
+  // ═════════ Configuración de avisos (en la sección Alertas, solo administrador) ═════════
+  const AVISOS = [
+    ['stock', 'dias_alerta', 'Auto sin venderse: avisar a los … días en stock', 60],
+    ['reservas', 'avisar_dias_antes', 'Reserva: avisar … días antes de que venza', 2],
+    ['consultas', 'horas_sin_atender', 'Consulta web sin atender: avisar a las … horas', 2],
+    ['avisos', 'consignacion_dias', 'Consignación: avisar … días antes de que venza', 7],
+    ['avisos', 'expediente_dias', 'Trámite: avisar … días antes de la fecha límite', 3],
+    ['avisos', 'transferencia_dias', 'Venta sin transferencia iniciada: avisar a los … días', 7],
+    ['avisos', 'comision_dias', 'Comisión sin pagar: avisar a los … días', 30]
+  ];
+  const valorAviso = ([clave, campo, , def]) => { const v = ((Ops.datos.parametros || {})[clave] || {})[campo]; return v == null ? def : v; };
+  function configurarAvisos() {
+    const campos = AVISOS.map((a, i) => ['a' + i, a[2], 'number']);
+    const valores = Object.fromEntries(AVISOS.map((a, i) => ['a' + i, valorAviso(a)]));
+    hoja('Configurar avisos', campos, valores, async o => {
+      const nuevos = {};
+      AVISOS.forEach(([clave, campo], i) => {
+        const n = o['a' + i];
+        if (n == null || !(n >= 0) || n > 3650) throw Error('Revisá los valores: tienen que ser números entre 0 y 3650.');
+        nuevos[clave] = Object.assign({}, (Ops.datos.parametros || {})[clave] || {}, nuevos[clave] || {}, { [campo]: Math.round(n) });
+      });
+      for (const [clave, valor] of Object.entries(nuevos)) await Ops.q(db.from('parametros').upsert({ clave, valor }, { onConflict: 'clave' }).select('clave').maybeSingle());
+      Object.assign(Ops.datos.parametros, nuevos);
+      // Si cambió un umbral que forma parte de la clave del aviso, el aviso anterior queda resuelto para no duplicarlo.
+      const umbral = { stock_demorado: ':' + nuevos.stock.dias_alerta, comision_impaga: ':' + nuevos.avisos.comision_dias };
+      for (const al of Ops.alertasActivas()) if (umbral[al.tipo] && !al.clave_unica.endsWith(umbral[al.tipo])) await Ops.actualizarAlerta(al, { estado: 'Resuelta' }).catch(() => {});
+      const n = await Ops.generarAlertasOperativas();
+      Ops.toast('Avisos actualizados' + (n ? ' · ' + n + ' alertas nuevas' : '')); render();
+    }, () => h('p', { class: 'ops-muted', style: 'font-size:12.5px' }, 'Los avisos se revisan cada vez que alguien abre el CRM y con "Revisar ahora". Los que ya resolviste no vuelven a aparecer, salvo que cambie la fecha.'));
+  }
+  const renderAlertas = Ops.secciones.alertas.render;
+  Ops.secciones.alertas.render = root => {
+    renderAlertas(root);
+    const head = root.querySelector('.ops-page-head');
+    if (head && Ops.esAdmin()) head.append(btn('⚙ Configurar avisos', 'sm ghost', configurarAvisos));
+    const page = root.querySelector('.ops-page');
+    if (page) page.insertBefore(h('div', { class: 'ops-card' }, h('h3', { style: 'margin-top:0' }, 'Qué se avisa'),
+      h('p', { class: 'ops-muted', style: 'font-size:13px;margin:0' }, AVISOS.map(a => a[2].replace('…', valorAviso(a))).join(' · '))), page.children[2] || null);
+  };
 })();

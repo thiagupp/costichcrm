@@ -133,6 +133,8 @@
   };
   Ops.generarAlertasOperativas = async () => {
     const lista = L.alertasOperativas({ vehiculos: state.vehiculos, tareas: state.tareas, consultas: Ops.datos.consultas, params: Ops.datos.parametros });
+    const adm = Ops.admin;
+    if (adm && adm.cargado && !adm.falta) lista.push(...L.alertasAdministracion({ consignaciones: adm.consignaciones, expedientes: adm.expedientes, comisiones: adm.comisiones, ventas: state.ventas, vehiculos: state.vehiculos, params: Ops.datos.parametros }));
     return Ops.crearAlertas(lista);
   };
   Ops.actualizarAlerta = async (a, cambios) => {
@@ -174,6 +176,8 @@
       else if (a.entidad === 'vehiculos') Ops.secciones.publicacion.abrir(a.entidad_id);
       else if (a.entidad === 'tareas') Ops.irA('tareas');
       else if (a.entidad === 'clientes') Ops.abrirFichaCliente(a.entidad_id);
+      else if (['consignaciones', 'expedientes', 'comisiones'].includes(a.entidad)) { const sec = Ops.secciones[a.entidad]; if (sec && sec.abrir) sec.abrir(a.entidad_id); else Ops.irA('ops:' + a.entidad); }
+      else if (a.entidad === 'ventas') { const sec = Ops.secciones.expedientes; if (sec && sec.iniciarTransferencia) sec.iniciarTransferencia(a.entidad_id); else Ops.irA('ops:expedientes'); }
       if (a.estado === 'Nueva') Ops.actualizarAlerta(a, { estado: 'Vista' }).catch(() => {});
     };
     fila.append(abrir);
