@@ -613,6 +613,49 @@
     return { clientes: out.filter(x => x.score > 0), stock_mismo_modelo: enStock.length, vendidos_mismo_modelo: vendidos.length };
   }
 
+  /** Estadísticas de la web en un período (fechas AAAA-MM-DD, hora Argentina): contactos, autos con más interés, origen y búsquedas sin stock. */
+  function estadisticasWeb({ consultas = [], vehiculos = [], ventas = [], desde, hasta } = {}) {
+    const dia = f => { const p = partesAR(new Date(f)); return iso(p.y, p.m, p.d); };
+    const enRango = c => { if (!c.created_at) return false; const d = dia(c.created_at); return d >= desde && d <= hasta; };
+    const lista = consultas.filter(c => (c.canal || 'web') === 'web' && c.estado !== 'Spam' && enRango(c));
+    const tipos = { whatsapp_click: 0, consulta: 0, permuta: 0, visita: 0, busqueda: 0 };
+    for (const c of lista) if (c.tipo in tipos) tipos[c.tipo]++;
+    const formularios = lista.length - tipos.whatsapp_click;
+    // Serie diaria (todos los días del período, aunque estén en cero).
+    const porDia = [];
+    for (let d = desde; d <= hasta; d = sumarDias(d, 1)) porDia.push({ fecha: d, whatsapp: 0, formularios: 0 });
+    const idx = Object.fromEntries(porDia.map((x, i) => [x.fecha, i]));
+    for (const c of lista) { const x = porDia[idx[dia(c.created_at)]]; if (x) x[c.tipo === 'whatsapp_click' ? 'whatsapp' : 'formularios']++; }
+    // Interés por unidad.
+    const porVeh = new Map();
+    for (const c of lista) { if (!c.vehiculo_id) continue; const r = porVeh.get(c.vehiculo_id) || { vehiculo_id: c.vehiculo_id, whatsapp: 0, formularios: 0 }; r[c.tipo === 'whatsapp_click' ? 'whatsapp' : 'formularios']++; porVeh.set(c.vehiculo_id, r); }
+    const unidades = [...porVeh.values()].map(r => Object.assign(r, { total: r.whatsapp + r.formularios, vehiculo: vehiculos.find(v => v.id === r.vehiculo_id) || null })).filter(r => r.vehiculo).sort((a, b) => b.total - a.total || b.formularios - a.formularios);
+    const sinInteres = vehiculos.filter(v => v.publicar_web && v.estado === 'Disponible' && !porVeh.has(v.id));
+    // Origen de las visitas que terminaron en contacto.
+    const origen = {};
+    for (const c of lista) {
+      const k = c.campania || {}, fuente = norm(k.utm_source || '');
+      const o = k.fbclid || /facebook|instagram|^fb$|^ig$|meta/.test(fuente) ? 'Facebook / Instagram' : k.gclid || /google/.test(fuente) ? 'Google' : /whatsapp/.test(fuente) ? 'WhatsApp (enlace compartido)' : fuente ? cap(k.utm_source) : 'Directo / sin campaña';
+      origen[o] = (origen[o] || 0) + 1;
+    }
+    // Búsquedas pedidas y si hay stock que las cubra.
+    const disponibles = vehiculos.filter(v => v.estado === 'Disponible');
+    const busq = {};
+    for (const c of lista.filter(x => x.tipo === 'busqueda')) {
+      const d = c.datos || {}, nombre = d.modelo ? [d.marca, d.modelo].filter(Boolean).join(' ') : String(d.busca || c.mensaje || '').replace(/^Busca:\s*/i, '').slice(0, 60);
+      if (!nombre) continue;
+      const k = norm(nombre), r = busq[k] || (busq[k] = { busqueda: nombre, pedidos: 0, en_stock: 0 });
+      r.pedidos++;
+      r.en_stock = d.modelo ? disponibles.filter(v => norm(v.modelo) === norm(d.modelo)).length : disponibles.filter(v => k.includes(norm(v.modelo || '#'))).length;
+    }
+    const busquedas = Object.values(busq).sort((a, b) => (a.en_stock ? 1 : 0) - (b.en_stock ? 1 : 0) || b.pedidos - a.pedidos);
+    // Ventas a clientes que llegaron por la web (contacto anterior a la venta, venta dentro del período).
+    const primerContacto = {};
+    for (const c of consultas) if (c.cliente_id && c.created_at && (!primerContacto[c.cliente_id] || c.created_at < primerContacto[c.cliente_id])) primerContacto[c.cliente_id] = c.created_at;
+    const ventasWeb = ventas.filter(v => { if (v.estado === 'Cancelada') return false; const f = String(v.fecha || '').slice(0, 10), pc = primerContacto[v.cliente]; return f >= desde && f <= hasta && pc && dia(pc) <= f; }).length;
+    return { total: lista.length, whatsapp: tipos.whatsapp_click, formularios, tipos, porDia, unidades, sinInteres, origen: Object.entries(origen).map(([fuente, n]) => ({ fuente, n })).sort((a, b) => b.n - a.n), busquedas, ventasWeb };
+  }
+
   /** Planes de financiación válidos (vienen de la configuración pública; se ignora lo que no tenga sentido). */
   function planesValidos(planes) {
     return (Array.isArray(planes) ? planes : []).map(p => ({
@@ -906,5 +949,5 @@
 
   return { TZ, norm, cap, partesAR, hoyAR, sumarDias, fechaLarga, parsearFecha, parsearHora, parsearMonto, detectarVehiculo, describirVehiculo, normalizarTelefono,
     detectarLocalidad, distanciaKm, LOCALIDADES, interpretar, resumirAcciones, fmtMonto, buscarClientes, normalizarUrl, origenDeUrl, parsearAviso, posibleDuplicado,
-    bajaDePrecio, calcularCompra, coincidencias, alertasOperativas, alertasAdministracion, alertasPosventa, alertasBusquedas, planesValidos, simularCuotas, rankingVendedores, medioDesdeEnlace, numeroALetras, tasarPermuta, extraerPrecios, slugVehiculo, textoPublicacion, extraerNombre, detectarPalabraClave };
+    bajaDePrecio, calcularCompra, coincidencias, alertasOperativas, alertasAdministracion, alertasPosventa, alertasBusquedas, estadisticasWeb, planesValidos, simularCuotas, rankingVendedores, medioDesdeEnlace, numeroALetras, tasarPermuta, extraerPrecios, slugVehiculo, textoPublicacion, extraerNombre, detectarPalabraClave };
 });

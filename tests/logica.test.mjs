@@ -290,3 +290,30 @@ test('simulador de cuotas: sistema francés, límites y planes mal cargados', ()
   assert.equal(sinInteres.opciones[0].cuota, 100);
   assert.equal(L.simularCuotas({ precio: 100, anticipo: 200, plan }).opciones.length, 0);
 });
+
+test('estadísticas de la web: contactos, interés por unidad, origen y búsquedas sin stock', () => {
+  const vehiculos = [
+    { id: 'v1', marca: 'Toyota', modelo: 'Hilux', estado: 'Disponible', publicar_web: true },
+    { id: 'v2', marca: 'Fiat', modelo: 'Cronos', estado: 'Disponible', publicar_web: true },
+    { id: 'v3', marca: 'VW', modelo: 'Amarok', estado: 'Disponible', publicar_web: true },
+  ];
+  const consultas = [
+    { tipo: 'whatsapp_click', vehiculo_id: 'v1', created_at: '2026-12-02T15:00:00Z', campania: { fbclid: 'x' } },
+    { tipo: 'whatsapp_click', vehiculo_id: 'v1', created_at: '2026-12-02T16:00:00Z', campania: {} },
+    { tipo: 'consulta', vehiculo_id: 'v2', cliente_id: 'c1', created_at: '2026-12-03T02:30:00Z', campania: { utm_source: 'google' } }, // 2/12 en Argentina
+    { tipo: 'busqueda', cliente_id: 'c2', created_at: '2026-12-04T15:00:00Z', datos: { marca: 'Ford', modelo: 'Ranger' }, campania: {} },
+    { tipo: 'busqueda', cliente_id: 'c3', created_at: '2026-12-05T15:00:00Z', datos: { marca: 'Toyota', modelo: 'Hilux' }, campania: {} },
+    { tipo: 'consulta', created_at: '2026-12-05T15:00:00Z', estado: 'Spam', campania: {} },
+    { tipo: 'consulta', vehiculo_id: 'v3', created_at: '2026-11-20T15:00:00Z', campania: {} }, // fuera del período
+  ];
+  const ventas = [{ cliente: 'c1', fecha: '2026-12-08' }, { cliente: 'c9', fecha: '2026-12-08' }];
+  const r = L.estadisticasWeb({ consultas, vehiculos, ventas, desde: '2026-12-01', hasta: '2026-12-10' });
+  assert.equal(r.total, 5); assert.equal(r.whatsapp, 2); assert.equal(r.formularios, 3);
+  assert.equal(r.porDia.length, 10);
+  assert.deepEqual(r.porDia[1], { fecha: '2026-12-02', whatsapp: 2, formularios: 1 });
+  assert.deepEqual(r.unidades.map(u => [u.vehiculo_id, u.total]), [['v1', 2], ['v2', 1]]);
+  assert.deepEqual(r.sinInteres.map(v => v.id), ['v3']);
+  assert.deepEqual(Object.fromEntries(r.origen.map(o => [o.fuente, o.n])), { 'Facebook / Instagram': 1, 'Google': 1, 'Directo / sin campaña': 3 });
+  assert.deepEqual(r.busquedas.map(b => [b.busqueda, b.en_stock]), [['Ford Ranger', 0], ['Toyota Hilux', 1]]);
+  assert.equal(r.ventasWeb, 1);
+});
