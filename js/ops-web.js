@@ -215,7 +215,7 @@
         h('p', { class: 'ops-muted', style: 'font-size:12px' }, 'Interno, nunca publicado: costo ' + stockMoney(v.costo, v.moneda) + ' · precio de lista interno ' + stockMoney(v.precio, v.moneda) + (v.patente ? ' · dominio ' + v.patente : '')), h('div', { class: 'ops-row' }, guardarFicha)),
       galeria ? h('div', { class: 'ops-card' }, h('h3', {}, 'Fotos y video'), galeria.nodo, h('div', { class: 'ops-row', style: 'margin-top:8px' }, (() => { const b = btn('Guardar ficha', 'primary', () => guardarFicha.click()); return b; })())) : null,
       enlace ? h('div', { class: 'ops-card' }, h('h3', {}, 'Vista previa web'), h('iframe', { src: enlace, title: 'Vista previa de la ficha pública', style: 'width:100%;height:420px;border:1px solid #333;border-radius:12px;background:#fff', loading: 'lazy' })) : null,
-      h('h3', { style: 'margin:6px 0 0' }, 'Piezas por canal'), canales));
+      h('div', { class: 'ops-row', style: 'justify-content:space-between;align-items:center;margin-top:6px' }, h('h3', { style: 'margin:0' }, 'Piezas por canal'), Ops.imagenRedes ? btn('🖼 Imagen para redes', 'sm primary', () => Ops.imagenRedes(Ops.vehiculo(id) || v)) : null), canales));
     document.body.append(d); d.onclose = () => d.remove(); d.showModal();
   };
 })();
