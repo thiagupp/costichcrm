@@ -656,23 +656,14 @@
     return { total: lista.length, whatsapp: tipos.whatsapp_click, formularios, tipos, porDia, unidades, sinInteres, origen: Object.entries(origen).map(([fuente, n]) => ({ fuente, n })).sort((a, b) => b.n - a.n), busquedas, ventasWeb };
   }
 
-  /** Presupuesto: precio final, saldo después de permuta y anticipo, y cuota estimada si hay plan (solo en pesos). */
-  function calcularPresupuesto({ precio, moneda = 'ARS', descuento = 0, toma = 0, anticipo = 0, plan = null, cuotas = null } = {}) {
+  /** Presupuesto: precio final y saldo después de permuta y anticipo. Las cuotas no se calculan: la tasa del banco cambia y se consulta en el momento. */
+  function calcularPresupuesto({ precio, descuento = 0, toma = 0, anticipo = 0, financiar = false } = {}) {
     precio = Number(precio) || 0; descuento = Math.max(0, Number(descuento) || 0); toma = Math.max(0, Number(toma) || 0); anticipo = Math.max(0, Number(anticipo) || 0);
     const errores = [];
     if (!(precio > 0)) errores.push('Falta el precio');
     if (descuento >= precio && precio > 0) errores.push('El descuento no puede ser mayor o igual al precio');
     const final = Math.max(0, precio - descuento), entrega = toma + anticipo, saldo = Math.max(0, final - entrega), aFavor = Math.max(0, entrega - final);
-    let financiacion = null;
-    if (plan && saldo > 0) {
-      if (moneda !== 'ARS') errores.push('La financiación se calcula en pesos');
-      else {
-        const r = simularCuotas({ precio: final, anticipo: entrega, plan });
-        if (r.error === 'anticipo') errores.push('Con ' + plan.nombre + ' se financia hasta ' + fmtMonto(r.maximo, 'ARS') + ': falta entrega de ' + fmtMonto(r.anticipo_minimo - entrega, 'ARS'));
-        else { const o = r.opciones.find(x => x.cuotas === Number(cuotas)) || r.opciones[0]; if (o) financiacion = { nombre: plan.nombre, tna: plan.tna, cuotas: o.cuotas, cuota: o.cuota, total: o.total }; }
-      }
-    }
-    return { precio, descuento, final, toma, anticipo, entrega, saldo, a_favor: aFavor, financiacion, errores };
+    return { precio, descuento, final, toma, anticipo, entrega, saldo, a_favor: aFavor, financiar: !!financiar && saldo > 0, errores };
   }
 
   /** Texto del presupuesto para WhatsApp (sin datos internos: ni costo ni valor máximo de toma). */
@@ -685,7 +676,7 @@
     if (c.anticipo) lineas.push('💵 Anticipo: −' + m(c.anticipo));
     if (c.a_favor) lineas.push('➡ Diferencia a tu favor: ' + m(c.a_favor));
     else if (c.toma || c.anticipo) lineas.push('➡ Saldo: ' + m(c.saldo));
-    if (c.financiacion) lineas.push('📆 Financiado: ' + c.financiacion.cuotas + ' cuotas de ' + fmtMonto(c.financiacion.cuota, 'ARS') + ' (' + c.financiacion.nombre + ', TNA ' + c.financiacion.tna + '%, estimado, sujeto a aprobación)');
+    if (c.financiar) lineas.push('📆 El saldo se puede financiar: te paso las cuotas con la tasa vigente del día (sujeto a aprobación).');
     if (vence) { const [y, mm, d] = String(vence).split('-'); lineas.push('', 'Válido hasta el ' + d + '/' + mm + '/' + y + '. Precio y toma sujetos a revisión del vehículo.'); }
     lineas.push('', '¿Lo charlamos? Cualquier duda, acá estoy.');
     return lineas.join('\n');

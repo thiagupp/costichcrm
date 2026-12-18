@@ -1,4 +1,4 @@
-// CostichCRM — Presupuestos para clientes: auto, permuta, anticipo, saldo y cuotas estimadas.
+// CostichCRM — Presupuestos para clientes: auto, permuta, anticipo y saldo (las cuotas se consultan al momento: la tasa cambia).
 // Se envían por WhatsApp (el vendedor toca Enviar en su teléfono) o se imprimen. Quedan guardados para hacer seguimiento.
 // Descuentos: solo el administrador (lo controla también la base). Nunca se muestran costo ni el tope interno de toma.
 (function () {
@@ -12,10 +12,8 @@
   const fechaAR = f => f ? String(f).slice(0, 10).split('-').reverse().join('/') : '—';
   const ESTADOS = { Borrador: 'off', Enviado: 'warn', Aceptado: 'ok', Rechazado: 'bad', Vencido: 'off' };
   const autoDe = v => v ? [v.marca, v.modelo, v.version, v.anio].filter(Boolean).join(' ') : 'Vehículo';
-  const planes = () => L.planesValidos(((Ops.datos.parametros || {}).web || {}).planes);
   const vigencia = () => Math.max(1, +(((Ops.datos.parametros || {}).presupuestos || {}).vigencia_dias) || 7);
-  const calculoDe = p => L.calcularPresupuesto({ precio: p.precio, moneda: p.moneda, descuento: p.descuento, toma: p.toma_valor, anticipo: p.anticipo,
-    plan: p.plan && p.plan.nombre ? { nombre: p.plan.nombre, tna: p.plan.tna, cuotas: [p.plan.cuotas], max_pct: 100 } : null, cuotas: p.plan && p.plan.cuotas });
+  const calculoDe = p => L.calcularPresupuesto({ precio: p.precio, descuento: p.descuento, toma: p.toma_valor, anticipo: p.anticipo, financiar: !!(p.plan && p.plan.financiar) });
 
   function documento(p) {
     const a = Ops.agenciaDatos ? Ops.agenciaDatos() : { nombre: 'Costich Automotores', domicilio: '', localidad: 'Puerto San Julián' };
@@ -23,7 +21,7 @@
     const filas = [['Precio', m(k.precio)], k.descuento ? ['Descuento', '− ' + m(k.descuento)] : null, k.descuento ? ['Precio final', '<b>' + m(k.final) + '</b>'] : null,
       k.toma ? ['Toma de usado' + (p.toma_descripcion ? '<br><small>' + esc(p.toma_descripcion) + '</small>' : ''), '− ' + m(k.toma)] : null, k.anticipo ? ['Anticipo', '− ' + m(k.anticipo)] : null,
       k.a_favor ? ['Diferencia a favor del cliente', '<b>' + m(k.a_favor) + '</b>'] : ['Saldo', '<b>' + m(k.saldo) + '</b>']].filter(Boolean);
-    const fin = p.plan && p.plan.nombre && p.plan.cuota ? `<p><b>Financiación estimada:</b> ${esc(p.plan.cuotas)} cuotas fijas de ${esc(L.fmtMonto(p.plan.cuota, 'ARS'))} (${esc(p.plan.nombre)}, TNA ${esc(p.plan.tna)}%). Cuota estimada sin IVA, seguros ni gastos de otorgamiento; sujeta a aprobación crediticia.</p>` : '';
+    const fin = k.financiar ? `<p><b>Financiación:</b> el saldo de ${esc(m(k.saldo))} se puede financiar. Las cuotas se informan con la tasa vigente al momento de la operación, sujetas a aprobación crediticia.</p>` : '';
     const veh = v ? [['Vehículo', esc(autoDe(v))], ['Kilometraje', v.kilometraje ? Number(v.kilometraje).toLocaleString('es-AR') + ' km' : '—'], ['Combustible / transmisión', esc([v.combustible, v.transmision].filter(Boolean).join(' · ') || '—')], ['Color', esc(v.color || '—')]] : [];
     const tabla = rows => '<table class="datos">' + rows.map(([t, d]) => `<tr><th>${t}</th><td>${d}</td></tr>`).join('') + '</table>';
     const css = (Ops.estiloDocumento ? Ops.estiloDocumento() : '') + ' table.datos td:last-child{text-align:right} .nota{font-size:9.5pt;color:#444}';
@@ -51,7 +49,7 @@
       precio: inp(''), moneda: sel([['ARS', 'Pesos'], ['USD', 'Dólares']], 'ARS'),
       descuento: inp('', admin ? {} : { disabled: '', placeholder: 'Solo el administrador' }),
       toma: sel([['', 'Sin permuta']]), toma_desc: h('input', { placeholder: 'Ej.: VW Gol Trend 2015, 120.000 km' }), toma_valor: inp(''),
-      anticipo: inp(''), plan: sel([['', 'Sin financiación']].concat(planes().map((p, i) => [String(i), p.nombre + ' · TNA ' + p.tna + '%']))), cuotas: sel([['', '—']]),
+      anticipo: inp(''), financiar: sel([['', 'No, paga el saldo de contado'], ['si', 'Sí, quiere financiar el saldo']], ''),
       vence: h('input', { type: 'date', value: L.sumarDias(L.hoyAR(), vigencia()), min: L.hoyAR() }), notas: h('textarea', { rows: 2, placeholder: 'Opcional: condiciones, accesorios incluidos, etc.' }),
     };
     const resumen = h('div', { class: 'ops-card', style: 'margin:0', 'aria-live': 'polite' });
@@ -75,14 +73,12 @@
     };
     f.cliente.onchange = () => { cargarPermutas(); actualizar(); };
     f.vehiculo.onchange = () => { cargarAuto(); actualizar(); };
-    f.plan.onchange = () => { const p = planes()[+f.plan.value]; f.cuotas.replaceChildren(...(p ? p.cuotas.map(n => h('option', { value: n }, n + ' cuotas')) : [h('option', { value: '' }, '—')])); actualizar(); };
-    [f.moneda, f.cuotas, f.vence].forEach(i => i.addEventListener('change', actualizar));
+    [f.moneda, f.financiar, f.vence].forEach(i => i.addEventListener('change', actualizar));
     let actual = null;
     function datos() {
-      const plan = f.plan.value !== '' ? planes()[+f.plan.value] : null;
-      const k = L.calcularPresupuesto({ precio: num(f.precio.value), moneda: f.moneda.value, descuento: admin ? num(f.descuento.value) : 0, toma: f.toma_desc.value.trim() ? num(f.toma_valor.value) : 0, anticipo: num(f.anticipo.value), plan, cuotas: num(f.cuotas.value) });
+      const k = L.calcularPresupuesto({ precio: num(f.precio.value), descuento: admin ? num(f.descuento.value) : 0, toma: f.toma_desc.value.trim() ? num(f.toma_valor.value) : 0, anticipo: num(f.anticipo.value), financiar: !!f.financiar.value });
       return { k, fila: { cliente_id: f.cliente.value || null, vehiculo_id: f.vehiculo.value || null, moneda: f.moneda.value, precio: k.precio, descuento: k.descuento, toma_descripcion: k.toma ? f.toma_desc.value.trim() : null, toma_valor: k.toma, anticipo: k.anticipo, saldo: k.saldo,
-        plan: k.financiacion || {}, vence: f.vence.value, notas: f.notas.value.trim() || null } };
+        plan: k.financiar ? { financiar: true } : {}, vence: f.vence.value, notas: f.notas.value.trim() || null } };
     }
     function actualizar() {
       actual = datos(); const { k } = actual, m = v => L.fmtMonto(v, f.moneda.value);
@@ -90,7 +86,7 @@
       resumen.replaceChildren(...[h('h3', { style: 'margin:0 0 6px' }, 'Resumen'),
         k.precio ? fila('Precio', m(k.precio)) : null, k.descuento ? fila('Descuento', '− ' + m(k.descuento)) : null, k.toma ? fila('Toma', '− ' + m(k.toma)) : null, k.anticipo ? fila('Anticipo', '− ' + m(k.anticipo)) : null,
         k.precio ? (k.a_favor ? fila('A favor del cliente', m(k.a_favor), true) : fila(k.toma || k.anticipo ? 'Saldo' : 'Total', m(k.saldo), true)) : h('p', { class: 'ops-muted', style: 'margin:0' }, 'Elegí el vehículo y el precio.'),
-        k.financiacion ? fila(k.financiacion.cuotas + ' cuotas de', L.fmtMonto(k.financiacion.cuota, 'ARS')) : null,
+        k.financiar ? h('p', { class: 'ops-muted', style: 'margin:6px 0 0;font-size:13px' }, 'Saldo a financiar: pasale las cuotas con la tasa del día cuando te responda.') : null,
         ...k.errores.filter(e => k.precio || e !== 'Falta el precio').map(e => h('div', { class: 'ops-banner', style: 'margin-top:6px' }, e))].filter(Boolean));
     }
     const listo = () => {
@@ -125,7 +121,7 @@
       campo('Cliente', f.cliente), campo('Vehículo', f.vehiculo), campo('Precio', f.precio, 'Se propone el precio público.'), campo('Moneda', f.moneda),
       campo('Descuento', f.descuento, admin ? 'Solo lo ves y aplicás vos (administrador).' : null),
       campo('Permuta del cliente', f.toma, 'Las tasaciones se cargan en el Tasador de permutas.'), campo('Usado que entrega', f.toma_desc), campo('Valor de toma', f.toma_valor, 'Se propone la oferta inicial de la tasación, nunca el tope.'),
-      campo('Anticipo en efectivo', f.anticipo), campo('Financiación', f.plan, planes().length ? null : 'Cargá planes en Web y publicaciones → Simulador de cuotas.'), campo('Cuotas', f.cuotas),
+      campo('Anticipo en efectivo', f.anticipo), campo('¿Financia el saldo?', f.financiar, 'Sin cuotas: la tasa cambia y se consulta al momento.'),
       campo('Válido hasta', f.vence), h('label', { class: 'ops-field full' }, 'Notas para el cliente', f.notas)),
       resumen, h('div', { class: 'ops-row', style: 'margin-top:10px' }, enviar, soloGuardar, ver),
       h('p', { class: 'ops-muted', style: 'font-size:12px' }, 'WhatsApp se abre con el mensaje armado: lo revisás y lo enviás vos. Nunca se muestran costo ni tope de toma.')));
@@ -170,7 +166,7 @@
         tr.onclick = () => Sec.abrir(p.id); return tr;
       });
       root.append(h('div', { class: 'ops-page' },
-        h('div', { class: 'ops-page-head' }, h('div', { class: 'grow' }, h('h2', {}, 'Presupuestos'), h('p', {}, 'Armá el presupuesto con permuta y cuotas, mandalo por WhatsApp y el CRM te avisa cuándo hacer seguimiento.')), btn('+ Nuevo presupuesto', 'primary', () => Ops.nuevoPresupuesto())),
+        h('div', { class: 'ops-page-head' }, h('div', { class: 'grow' }, h('h2', {}, 'Presupuestos'), h('p', {}, 'Armá el presupuesto con permuta y saldo, mandalo por WhatsApp y el CRM te avisa cuándo hacer seguimiento.')), btn('+ Nuevo presupuesto', 'primary', () => Ops.nuevoPresupuesto())),
         enviados.length ? h('div', { class: 'ops-kpis' }, h('div', { class: 'ops-kpi' }, h('span', {}, 'Enviados'), h('b', {}, enviados.length)), h('div', { class: 'ops-kpi' }, h('span', {}, 'Aceptados'), h('b', {}, aceptados)), h('div', { class: 'ops-kpi' }, h('span', {}, 'Cierre'), h('b', {}, Math.round(aceptados / enviados.length * 100) + '%'))) : null,
         selector,
         h('div', { class: 'ops-card ops-scroll' }, filas.length ? h('table', { class: 'ops-table' }, h('thead', {}, h('tr', {}, ['Cliente', 'Total', 'Estado'].map(t => h('th', {}, t)))), h('tbody', {}, filas)) : h('div', { class: 'ops-empty' }, todos.length ? 'No hay presupuestos en este filtro.' : 'Todavía no hay presupuestos. Tocá "+ Nuevo presupuesto" o abrí un auto en Web y publicaciones.'))));

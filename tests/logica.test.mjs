@@ -318,21 +318,18 @@ test('estadísticas de la web: contactos, interés por unidad, origen y búsqued
   assert.equal(r.ventasWeb, 1);
 });
 
-test('presupuesto: precio final, toma, saldo, cuotas y texto sin datos internos', () => {
-  const plan = L.planesValidos([{ nombre: 'Prendario', tna: 60, cuotas: [12, 24], max_pct: 70 }])[0];
-  const c = L.calcularPresupuesto({ precio: 20_000_000, descuento: 500_000, toma: 8_000_000, anticipo: 1_500_000, plan, cuotas: 24 });
-  assert.equal(c.final, 19_500_000); assert.equal(c.saldo, 10_000_000); assert.equal(c.financiacion.cuotas, 24);
+test('presupuesto: precio final, toma, saldo y texto sin tasas ni datos internos', () => {
+  const c = L.calcularPresupuesto({ precio: 20_000_000, descuento: 500_000, toma: 8_000_000, anticipo: 1_500_000, financiar: true });
+  assert.equal(c.final, 19_500_000); assert.equal(c.saldo, 10_000_000); assert.equal(c.financiar, true);
   assert.equal(c.errores.length, 0);
   const t = L.textoPresupuesto({ cliente: 'Laura Gómez', vehiculo: 'Toyota Hilux 2020', calculo: c, tomaDescripcion: 'Gol Trend 2015', vence: '2026-12-25' });
-  assert.match(t, /^Hola Laura,/); assert.match(t, /Precio final: \$ 19\.500\.000/); assert.match(t, /Saldo: \$ 10\.000\.000/); assert.match(t, /24 cuotas de/); assert.match(t, /25\/12\/2026/);
-  // Entrega mayor que el precio: diferencia a favor, sin financiación.
-  const f = L.calcularPresupuesto({ precio: 10_000_000, toma: 12_000_000, plan });
-  assert.equal(f.saldo, 0); assert.equal(f.a_favor, 2_000_000); assert.equal(f.financiacion, null);
+  assert.match(t, /^Hola Laura,/); assert.match(t, /Precio final: \$ 19\.500\.000/); assert.match(t, /Saldo: \$ 10\.000\.000/); assert.match(t, /tasa vigente del día/); assert.match(t, /25\/12\/2026/);
+  assert.doesNotMatch(t, /TNA|cuotas de/);
+  // Entrega mayor que el precio: diferencia a favor, nada que financiar.
+  const f = L.calcularPresupuesto({ precio: 10_000_000, toma: 12_000_000, financiar: true });
+  assert.equal(f.saldo, 0); assert.equal(f.a_favor, 2_000_000); assert.equal(f.financiar, false);
   assert.match(L.textoPresupuesto({ vehiculo: 'X', calculo: f }), /a tu favor: \$ 2\.000\.000/);
-  // Saldo mayor al financiable: avisa cuánto falta.
-  assert.match(L.calcularPresupuesto({ precio: 20_000_000, anticipo: 2_000_000, plan }).errores[0], /falta entrega de \$ 4\.000\.000/);
   assert.match(L.calcularPresupuesto({ precio: 100, descuento: 100 }).errores[0], /descuento/);
-  assert.match(L.calcularPresupuesto({ precio: 1000, moneda: 'USD', plan }).errores[0], /pesos/);
 });
 
 test('presupuesto: seguimiento, aviso de vencimiento y vencidos', () => {
