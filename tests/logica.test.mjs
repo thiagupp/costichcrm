@@ -317,3 +317,36 @@ test('estadísticas de la web: contactos, interés por unidad, origen y búsqued
   assert.deepEqual(r.busquedas.map(b => [b.busqueda, b.en_stock]), [['Ford Ranger', 0], ['Toyota Hilux', 1]]);
   assert.equal(r.ventasWeb, 1);
 });
+
+test('presupuesto: precio final, toma, saldo, cuotas y texto sin datos internos', () => {
+  const plan = L.planesValidos([{ nombre: 'Prendario', tna: 60, cuotas: [12, 24], max_pct: 70 }])[0];
+  const c = L.calcularPresupuesto({ precio: 20_000_000, descuento: 500_000, toma: 8_000_000, anticipo: 1_500_000, plan, cuotas: 24 });
+  assert.equal(c.final, 19_500_000); assert.equal(c.saldo, 10_000_000); assert.equal(c.financiacion.cuotas, 24);
+  assert.equal(c.errores.length, 0);
+  const t = L.textoPresupuesto({ cliente: 'Laura Gómez', vehiculo: 'Toyota Hilux 2020', calculo: c, tomaDescripcion: 'Gol Trend 2015', vence: '2026-12-25' });
+  assert.match(t, /^Hola Laura,/); assert.match(t, /Precio final: \$ 19\.500\.000/); assert.match(t, /Saldo: \$ 10\.000\.000/); assert.match(t, /24 cuotas de/); assert.match(t, /25\/12\/2026/);
+  // Entrega mayor que el precio: diferencia a favor, sin financiación.
+  const f = L.calcularPresupuesto({ precio: 10_000_000, toma: 12_000_000, plan });
+  assert.equal(f.saldo, 0); assert.equal(f.a_favor, 2_000_000); assert.equal(f.financiacion, null);
+  assert.match(L.textoPresupuesto({ vehiculo: 'X', calculo: f }), /a tu favor: \$ 2\.000\.000/);
+  // Saldo mayor al financiable: avisa cuánto falta.
+  assert.match(L.calcularPresupuesto({ precio: 20_000_000, anticipo: 2_000_000, plan }).errores[0], /falta entrega de \$ 4\.000\.000/);
+  assert.match(L.calcularPresupuesto({ precio: 100, descuento: 100 }).errores[0], /descuento/);
+  assert.match(L.calcularPresupuesto({ precio: 1000, moneda: 'USD', plan }).errores[0], /pesos/);
+});
+
+test('presupuesto: seguimiento, aviso de vencimiento y vencidos', () => {
+  const clientes = [{ id: 'c1', nombre: 'Laura Gómez' }, { id: 'c2', nombre: 'Pedro', no_contactar: true }];
+  const vehiculos = [{ id: 'v1', marca: 'Toyota', modelo: 'Hilux', anio: 2020 }];
+  const base = { cliente_id: 'c1', vehiculo_id: 'v1', estado: 'Enviado' };
+  const a = L.alertasPresupuestos({ clientes, vehiculos, ahora: AHORA, presupuestos: [
+    Object.assign({ id: 'p1', created_at: '2026-12-06T12:00:00Z', vence: '2026-12-13' }, base), // 3 días: seguimiento
+    Object.assign({ id: 'p2', created_at: '2026-12-08T12:00:00Z', vence: '2026-12-10' }, base), // vence mañana
+    Object.assign({ id: 'p3', created_at: '2026-11-20T12:00:00Z', vence: '2026-11-27' }, base), // vencido
+    Object.assign({ id: 'p4', created_at: '2026-12-09T12:00:00Z', vence: '2026-12-16' }, base), // recién enviado
+    Object.assign({ id: 'p5', created_at: '2026-12-01T12:00:00Z', vence: '2026-12-20' }, base, { estado: 'Aceptado' }),
+    { id: 'p6', cliente_id: 'c2', vehiculo_id: 'v1', estado: 'Enviado', created_at: '2026-12-01T12:00:00Z', vence: '2026-12-20' },
+  ] });
+  assert.deepEqual(a.map(x => x.clave_unica), ['presu-seg:p1', 'presu-vence:p2', 'presu-venc:p3']);
+  assert.match(a[0].datos.mensaje, /^Hola Laura, .*Toyota Hilux 2020/);
+});

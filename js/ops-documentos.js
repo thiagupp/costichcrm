@@ -118,6 +118,10 @@
     marco.srcdoc = html;
   }
 
+  Ops.vistaPreviaDocumento = vistaPrevia;
+  Ops.agenciaDatos = agencia;
+  Ops.estiloDocumento = () => CSS;
+
   // ───────── formulario previo ─────────
   function campo(label, input, ayuda) { return h('label', { class: 'ops-field' + (input.tagName === 'TEXTAREA' ? ' full' : '') }, label, input, ayuda ? h('small', { class: 'ops-muted', style: 'font-size:12px' }, ayuda) : null); }
   const inp = (v, tipo) => h('input', { type: tipo || 'text', value: v == null ? '' : v });

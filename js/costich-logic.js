@@ -656,6 +656,59 @@
     return { total: lista.length, whatsapp: tipos.whatsapp_click, formularios, tipos, porDia, unidades, sinInteres, origen: Object.entries(origen).map(([fuente, n]) => ({ fuente, n })).sort((a, b) => b.n - a.n), busquedas, ventasWeb };
   }
 
+  /** Presupuesto: precio final, saldo después de permuta y anticipo, y cuota estimada si hay plan (solo en pesos). */
+  function calcularPresupuesto({ precio, moneda = 'ARS', descuento = 0, toma = 0, anticipo = 0, plan = null, cuotas = null } = {}) {
+    precio = Number(precio) || 0; descuento = Math.max(0, Number(descuento) || 0); toma = Math.max(0, Number(toma) || 0); anticipo = Math.max(0, Number(anticipo) || 0);
+    const errores = [];
+    if (!(precio > 0)) errores.push('Falta el precio');
+    if (descuento >= precio && precio > 0) errores.push('El descuento no puede ser mayor o igual al precio');
+    const final = Math.max(0, precio - descuento), entrega = toma + anticipo, saldo = Math.max(0, final - entrega), aFavor = Math.max(0, entrega - final);
+    let financiacion = null;
+    if (plan && saldo > 0) {
+      if (moneda !== 'ARS') errores.push('La financiación se calcula en pesos');
+      else {
+        const r = simularCuotas({ precio: final, anticipo: entrega, plan });
+        if (r.error === 'anticipo') errores.push('Con ' + plan.nombre + ' se financia hasta ' + fmtMonto(r.maximo, 'ARS') + ': falta entrega de ' + fmtMonto(r.anticipo_minimo - entrega, 'ARS'));
+        else { const o = r.opciones.find(x => x.cuotas === Number(cuotas)) || r.opciones[0]; if (o) financiacion = { nombre: plan.nombre, tna: plan.tna, cuotas: o.cuotas, cuota: o.cuota, total: o.total }; }
+      }
+    }
+    return { precio, descuento, final, toma, anticipo, entrega, saldo, a_favor: aFavor, financiacion, errores };
+  }
+
+  /** Texto del presupuesto para WhatsApp (sin datos internos: ni costo ni valor máximo de toma). */
+  function textoPresupuesto({ cliente = '', vehiculo = '', moneda = 'ARS', calculo, tomaDescripcion = '', vence = '', agencia = 'Costich Automotores' } = {}) {
+    const m = x => fmtMonto(x, moneda), c = calculo || {};
+    const nombre = String(cliente || '').trim().split(/\s+/)[0];
+    const lineas = ['Hola' + (nombre ? ' ' + nombre : '') + ', te paso el presupuesto de ' + agencia + ':', '', '🚗 ' + vehiculo, '💲 Precio: ' + m(c.precio)];
+    if (c.descuento) lineas.push('🎁 Descuento: −' + m(c.descuento), '✅ Precio final: ' + m(c.final));
+    if (c.toma) lineas.push('🔁 Tu usado' + (tomaDescripcion ? ' (' + tomaDescripcion + ')' : '') + ': −' + m(c.toma));
+    if (c.anticipo) lineas.push('💵 Anticipo: −' + m(c.anticipo));
+    if (c.a_favor) lineas.push('➡ Diferencia a tu favor: ' + m(c.a_favor));
+    else if (c.toma || c.anticipo) lineas.push('➡ Saldo: ' + m(c.saldo));
+    if (c.financiacion) lineas.push('📆 Financiado: ' + c.financiacion.cuotas + ' cuotas de ' + fmtMonto(c.financiacion.cuota, 'ARS') + ' (' + c.financiacion.nombre + ', TNA ' + c.financiacion.tna + '%, estimado, sujeto a aprobación)');
+    if (vence) { const [y, mm, d] = String(vence).split('-'); lineas.push('', 'Válido hasta el ' + d + '/' + mm + '/' + y + '. Precio y toma sujetos a revisión del vehículo.'); }
+    lineas.push('', '¿Lo charlamos? Cualquier duda, acá estoy.');
+    return lineas.join('\n');
+  }
+
+  /** Seguimiento de presupuestos enviados: llamar a los N días y avisar el día antes de que venzan. */
+  function alertasPresupuestos({ presupuestos = [], clientes = [], vehiculos = [], params = {}, ahora } = {}) {
+    const hoy = hoyAR(ahora), seguir = Math.max(1, +((params.presupuestos || {}).seguimiento_dias) || 2), out = [];
+    for (const p of presupuestos) {
+      if (p.estado !== 'Enviado' || !p.created_at) continue;
+      const c = clientes.find(x => x.id === p.cliente_id); if (c && c.no_contactar) continue;
+      const v = vehiculos.find(x => x.id === p.vehiculo_id), auto = v ? [v.marca, v.modelo, v.anio].filter(Boolean).join(' ') : 'el auto';
+      const quien = c ? c.nombre : 'el cliente', nombre = c ? String(c.nombre || '').split(/\s+/)[0] : '';
+      const enviado = String(p.created_at).slice(0, 10), dias = Math.round((new Date(hoy) - new Date(enviado)) / 864e5);
+      if (p.vence && p.vence < hoy) { out.push({ tipo: 'presupuesto_vencido', prioridad: 'baja', titulo: 'Venció el presupuesto de ' + quien + ' (' + auto + ')', detalle: 'Marcalo como rechazado o renovalo con precio actualizado.', entidad: 'presupuestos', entidad_id: p.id, clave_unica: 'presu-venc:' + p.id, datos: { cliente_id: p.cliente_id } }); continue; }
+      if (p.vence && sumarDias(hoy, 1) === p.vence) out.push({ tipo: 'presupuesto_vence', prioridad: 'alta', titulo: 'Mañana vence el presupuesto de ' + quien + ' (' + auto + ')', detalle: 'Buen momento para un último contacto.', entidad: 'presupuestos', entidad_id: p.id, clave_unica: 'presu-vence:' + p.id,
+        datos: { cliente_id: p.cliente_id, mensaje: 'Hola ' + nombre + ', ¿cómo estás? Te recuerdo que el presupuesto del ' + auto + ' vence mañana. ¿Pudiste pensarlo? Si querés lo vemos juntos.' } });
+      else if (dias >= seguir) out.push({ tipo: 'presupuesto_seguimiento', prioridad: 'normal', titulo: 'Seguimiento: presupuesto de ' + quien + ' (' + auto + ')', detalle: 'Se envió hace ' + dias + ' días y sigue sin respuesta.', entidad: 'presupuestos', entidad_id: p.id, clave_unica: 'presu-seg:' + p.id,
+        datos: { cliente_id: p.cliente_id, mensaje: 'Hola ' + nombre + ', ¿cómo estás? ¿Pudiste ver el presupuesto del ' + auto + '? Si tenés alguna duda o querés ajustar algo, avisame.' } });
+    }
+    return out;
+  }
+
   /** Planes de financiación válidos (vienen de la configuración pública; se ignora lo que no tenga sentido). */
   function planesValidos(planes) {
     return (Array.isArray(planes) ? planes : []).map(p => ({
@@ -949,5 +1002,5 @@
 
   return { TZ, norm, cap, partesAR, hoyAR, sumarDias, fechaLarga, parsearFecha, parsearHora, parsearMonto, detectarVehiculo, describirVehiculo, normalizarTelefono,
     detectarLocalidad, distanciaKm, LOCALIDADES, interpretar, resumirAcciones, fmtMonto, buscarClientes, normalizarUrl, origenDeUrl, parsearAviso, posibleDuplicado,
-    bajaDePrecio, calcularCompra, coincidencias, alertasOperativas, alertasAdministracion, alertasPosventa, alertasBusquedas, estadisticasWeb, planesValidos, simularCuotas, rankingVendedores, medioDesdeEnlace, numeroALetras, tasarPermuta, extraerPrecios, slugVehiculo, textoPublicacion, extraerNombre, detectarPalabraClave };
+    bajaDePrecio, calcularCompra, coincidencias, alertasOperativas, alertasAdministracion, alertasPosventa, alertasBusquedas, estadisticasWeb, calcularPresupuesto, textoPresupuesto, alertasPresupuestos, planesValidos, simularCuotas, rankingVendedores, medioDesdeEnlace, numeroALetras, tasarPermuta, extraerPrecios, slugVehiculo, textoPublicacion, extraerNombre, detectarPalabraClave };
 });

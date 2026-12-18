@@ -3,8 +3,8 @@
 (function () {
   'use strict';
   const L = window.CostichLogic;
-  const Ops = window.Ops = { secciones: {}, datos: { permutas: [], oportunidades: [], alertas: [], consultas: [], mensajes: [], publicaciones: [], parametros: {} }, disponible: null, ultimaCarga: null };
-  const OPS_TABLAS = ['permutas', 'oportunidades', 'alertas', 'consultas', 'mensajes', 'publicaciones'];
+  const Ops = window.Ops = { secciones: {}, datos: { permutas: [], oportunidades: [], alertas: [], consultas: [], mensajes: [], publicaciones: [], presupuestos: [], parametros: {} }, disponible: null, ultimaCarga: null };
+  const OPS_TABLAS = ['permutas', 'oportunidades', 'alertas', 'consultas', 'mensajes', 'publicaciones', 'presupuestos'];
   const EXTRA = {
     clientes: ['telefono_normalizado', 'no_contactar', 'financiacion', 'created_at'],
     vehiculos: ['slug', 'publicar_web', 'precio_publico', 'moneda_publica', 'descripcion_publica', 'fotos', 'video_url', 'etapa', 'ubicacion', 'responsable_id', 'consignado', 'reserva_vence', 'vendido_at', 'updated_at', 'created_at'],
@@ -134,6 +134,7 @@
   Ops.generarAlertasOperativas = async () => {
     const lista = L.alertasOperativas({ vehiculos: state.vehiculos, tareas: state.tareas, consultas: Ops.datos.consultas, params: Ops.datos.parametros });
     lista.push(...L.alertasPosventa({ ventas: state.ventas, clientes: state.clientes, vehiculos: state.vehiculos, params: Ops.datos.parametros }));
+    lista.push(...L.alertasPresupuestos({ presupuestos: Ops.datos.presupuestos || [], clientes: state.clientes, vehiculos: state.vehiculos, params: Ops.datos.parametros }));
     lista.push(...L.alertasBusquedas({ vehiculos: state.vehiculos, leads: state.leads, clientes: state.clientes, params: Ops.datos.parametros, urlWeb: location.origin }));
     const adm = Ops.admin;
     if (adm && adm.cargado && !adm.falta) lista.push(...L.alertasAdministracion({ consignaciones: adm.consignaciones, expedientes: adm.expedientes, comisiones: adm.comisiones, ventas: state.ventas, vehiculos: state.vehiculos, params: Ops.datos.parametros }));
@@ -176,6 +177,7 @@
       if (a.entidad === 'oportunidades') { Ops.secciones.oportunidades.abrir(a.entidad_id); }
       else if (a.entidad === 'consultas') { const c = Ops.datos.consultas.find(x => x.id === a.entidad_id); Ops.irA('ops:bandeja'); if (c && c.cliente_id) Ops.secciones.bandeja.seleccionar(c.cliente_id); }
       else if (a.entidad === 'vehiculos') Ops.secciones.publicacion.abrir(a.entidad_id);
+      else if (a.entidad === 'presupuestos') { const sec = Ops.secciones.presupuestos; if (sec && sec.abrir) sec.abrir(a.entidad_id); else Ops.irA('ops:presupuestos'); }
       else if (a.entidad === 'tareas') Ops.irA('tareas');
       else if (a.entidad === 'clientes') Ops.abrirFichaCliente(a.entidad_id);
       else if (['consignaciones', 'expedientes', 'comisiones'].includes(a.entidad)) { const sec = Ops.secciones[a.entidad]; if (sec && sec.abrir) sec.abrir(a.entidad_id); else Ops.irA('ops:' + a.entidad); }

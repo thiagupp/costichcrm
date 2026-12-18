@@ -187,6 +187,7 @@
         d.close(); Sec.abrir(id);
       } catch (e) { Ops.err(e); }
     });
+    const presupuestar = Ops.nuevoPresupuesto ? btn('🧾 Presupuesto', '', () => { d.close(); Ops.nuevoPresupuesto({ vehiculo_id: v.id }); }) : null;
     const vender = btn('Registrar venta', '', () => { d.close(); section = 'ventas'; render(); openForm({ vehiculo: v.id, costo: v.costo, importe: v.precio_publico || v.precio, moneda: v.moneda_publica || v.moneda }); editing = null; });
     const canales = CANALES.map(([c, nombre]) => {
       const p = pub(v.id, c), txt = L.textoPublicacion(v, c, Ops.datos.parametros.web || {});
@@ -209,7 +210,7 @@
     const campo = (label, c, full) => h('label', { class: 'ops-field' + (full ? ' full' : '') }, label, c);
     d.append(h('div', { class: 'ops-sheet-head' }, h('h2', {}, L.describirVehiculo(v)), x), h('div', { class: 'ops-sheet-body' },
       h('div', { class: 'ops-row' }, h('span', { class: 'ops-state ' + (v.estado === 'Disponible' ? 'ok' : 'warn') }, v.estado), h('span', { class: 'ops-state ' + (publicada ? 'ok' : 'off') }, publicada ? 'En la web' : 'Fuera de la web'), v.fecha_ingreso ? h('span', { class: 'ops-state' }, daysStock(v.fecha_ingreso) + ' días en stock') : null, v.reserva_vence ? h('span', { class: 'ops-state warn' }, 'Reserva hasta ' + v.reserva_vence) : null),
-      h('div', { class: 'ops-row' }, publicar, reservar, vender, enlace ? h('a', { class: 'ops-btn', href: enlace, target: '_blank', rel: 'noopener' }, 'Ver ficha pública ↗') : null, auditar),
+      h('div', { class: 'ops-row' }, publicar, reservar, presupuestar, vender, enlace ? h('a', { class: 'ops-btn', href: enlace, target: '_blank', rel: 'noopener' }, 'Ver ficha pública ↗') : null, auditar),
       !publicada && faltan.length ? h('div', { class: 'ops-banner' }, 'Para publicar falta: ' + faltan.join(', ') + '.') : null,
       h('div', { class: 'ops-card' }, h('h3', {}, 'Preparación y datos públicos'), h('div', { class: 'ops-form' }, campo('Etapa', f.etapa), campo('Ubicación', f.ubicacion), campo('Responsable', f.responsable_id), campo('Tipo', f.consignado), campo('Precio público', f.precio_publico), campo('Moneda', f.moneda_publica), campo('Descripción pública (solo datos confirmados)', f.descripcion_publica, true)),
         h('p', { class: 'ops-muted', style: 'font-size:12px' }, 'Interno, nunca publicado: costo ' + stockMoney(v.costo, v.moneda) + ' · precio de lista interno ' + stockMoney(v.precio, v.moneda) + (v.patente ? ' · dominio ' + v.patente : '')), h('div', { class: 'ops-row' }, guardarFicha)),
