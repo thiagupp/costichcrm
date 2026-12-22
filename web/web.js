@@ -89,7 +89,7 @@
       tipo === 'consulta' && !opciones.conEmail ? null : campo('Email (opcional)', { name: 'email', type: 'email', autocomplete: 'email' }), extra,
       e('label', { class: 'hp', 'aria-hidden': 'true' }, 'No completar', e('input', { name: 'website', tabindex: '-1', autocomplete: 'off' })),
       err, e('button', { class: 'btn', type: 'submit' }, opciones.boton || { consulta: 'Enviar consulta', permuta: 'Pedir tasación', visita: 'Pedir visita', busqueda: 'Quiero que me avisen' }[tipo]),
-      e('p', { class: 'aviso' }, opciones.aviso || 'Usamos tus datos solo para responder esta consulta.'));
+      e('p', { class: 'aviso' }, opciones.aviso || 'Usamos tus datos para responder tu consulta y hacer su seguimiento.', ' ', e('a', { href: BASE + 'privacidad.html', target: '_blank', rel: 'noopener' }, 'Política de privacidad')));
     const hs = f.querySelector('select[name=horario]'); if (hs) ['Mañana (9:30 a 12)', 'Mediodía (12 a 15)', 'Tarde (15 a 19:30)'].forEach(x => hs.append(e('option', {}, x)));
     const ms = f.querySelector('select[name=moneda]'); if (ms) ['Pesos', 'Dólares'].forEach(x => ms.append(e('option', {}, x)));
     const ts = f.querySelector('select[name=transmision]'); if (ts) [['', 'Indistinta'], ['Manual', 'Manual'], ['Automática', 'Automática']].forEach(([val, txt]) => ts.append(e('option', { value: val }, txt)));
