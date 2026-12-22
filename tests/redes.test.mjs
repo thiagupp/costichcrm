@@ -6,7 +6,7 @@ const redes = createRequire(import.meta.url)('../api/redes.js');
 const ID = '11111111-1111-4111-8111-111111111111', FOTO = 'https://lvfcgfumjohlrqwcyuxp.supabase.co/storage/v1/object/public/costich-vehicle-photos/u/';
 const SESION = 'Bearer ' + 'x'.repeat(30);
 
-function mundo({ activo = true, miembro = true, medios = [FOTO + '1.jpg', FOTO + '2.jpg'], vehiculo = {}, falla = () => null } = {}) {
+function mundo({ activo = true, miembro = true, medios = [FOTO + '1.jpg', FOTO + '2.jpg'], vehiculo = {}, falla = () => null, sistema = false, pagina = '401399836390692' } = {}) {
   const filas = ['facebook', 'instagram'].map(canal => ({ id: canal, canal, estado: 'Pendiente', remote_id: null, intentos: 0, medios }));
   const llamadas = [];
   const json = (o, status = 200) => new Response(JSON.stringify(o), { status });
@@ -19,10 +19,11 @@ function mundo({ activo = true, miembro = true, medios = [FOTO + '1.jpg', FOTO +
       if (!f) return json([]);
       Object.assign(f, cuerpo); return json([f]);
     }
-    assert.equal(op.headers.Authorization, 'Bearer token-secreto'); assert.ok(!url.includes('token-secreto'));
-    const ruta = u.pathname.split('/').slice(2).join('/'); llamadas.push({ ruta, cuerpo });
+    const ruta = u.pathname.split('/').slice(2).join('/');
+    assert.equal(op.headers.Authorization, sistema && ruta !== 'me/accounts' ? 'Bearer token-pagina' : 'Bearer token-secreto'); assert.ok(!url.includes('token-'));
+    if (ruta === 'me/accounts') return sistema ? json({ data: [{ id: 'otra', name: 'Otra', access_token: 'token-otra' }, { id: pagina, name: 'Costich', access_token: 'token-pagina', instagram_business_account: { id: 'IG', username: 'automotorescostich' } }] }) : json({ error: { message: 'nonexisting field' } }, 400); llamadas.push({ ruta, cuerpo });
     const x = falla(ruta); if (x) { if (x === 'corte') throw new TypeError('fetch failed'); return json({ error: { message: x } }, 400); }
-    if (ruta === 'me') return json({ id: 'PAG', name: 'Costich', instagram_business_account: { id: 'IG', username: 'automotorescostich' } });
+    if (ruta === 'me') return json({ id: pagina, name: 'Costich', instagram_business_account: { id: 'IG', username: 'automotorescostich' } });
     if (u.searchParams.get('fields') === 'status_code') return json({ status_code: 'FINISHED' });
     if (u.searchParams.get('fields') === 'permalink') return json({ permalink: 'https://www.instagram.com/p/abc/' });
     return json({ id: ruta.replace('/', '_') + llamadas.length });
@@ -60,11 +61,15 @@ test('redes: si falla una red, la otra sale y la fallida se puede reintentar', a
   assert.equal(r.salida.canales[1].ok, false);
 });
 test('redes: si se corta al publicar, no se reintenta solo', async () => {
-  const m = mundo({ falla: r => r === 'PAG/feed' ? 'corte' : null }); await llamar();
+  const m = mundo({ falla: r => r === '401399836390692/feed' ? 'corte' : null }); await llamar();
   assert.equal(m.filas[0].estado, 'Programado'); assert.match(m.filas[0].accion_pendiente, /Revisar/);
   assert.equal((await llamar()).salida.canales[0].omitido, true);
 });
 test('redes: solo fotos JPG del almacenamiento de Costich', () => {
   assert.ok(redes.fotoValida(FOTO + 'a.jpg'));
   for (const u of ['https://evil.com/a.jpg', FOTO + 'a.png', FOTO + '../x.jpg', null]) assert.equal(redes.fotoValida(u), false);
+});
+test('redes: con token de usuario del sistema publica como la página de Costich y nunca en otra', async () => {
+  let m = mundo({ sistema: true }); assert.deepEqual((await llamar()).salida.canales.map(c => c.ok), [true, true]);
+  for (const sistema of [true, false]) { m = mundo({ sistema, pagina: '999' }); const r = await llamar(); assert.equal(r.codigo, 502); assert.match(r.salida.error, /no tiene acceso/); assert.ok(m.filas.every(f => f.estado === 'Pendiente')); }
 });
