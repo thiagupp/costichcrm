@@ -1,5 +1,6 @@
 {
   "functions": {
-    "api/ficha.js": { "includeFiles": "web/index.html", "maxDuration": 10 }
+    "api/ficha.js": { "includeFiles": "web/index.html", "maxDuration": 10 },
+    "api/redes.js": { "maxDuration": 60 }
   }
 }
