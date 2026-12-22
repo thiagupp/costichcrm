@@ -3,12 +3,13 @@
    - Solo si el administrador activó la publicación automática (parametros.redes.activo) y la unidad está disponible y en la web.
    - El texto se arma acá con datos públicos de la base: no se acepta texto del navegador.
    - Cada canal se "toma" con un cambio de estado atómico: dos toques o dos personas no publican dos veces.
-   Variable de entorno en Vercel: META_PAGE_TOKEN (token de la página, sin vencimiento). Nunca sale del servidor. */
+   Variable de entorno en Vercel: META_PAGE_TOKEN (token de un usuario del sistema de Meta Business, o de la página). Nunca sale del servidor. */
 const L = require('../js/costich-logic.js');
 const SUPABASE_URL = 'https://lvfcgfumjohlrqwcyuxp.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_IpaCrf4TsETUdlPeHDMGAg_1RJvSSpj';
 const FOTOS = SUPABASE_URL + '/storage/v1/object/public/costich-vehicle-photos/';
 const GRAPH = 'https://graph.facebook.com/' + (process.env.META_API_VERSION || 'v27.0') + '/';
+const PAGINA = process.env.META_PAGE_ID || '401399836390692'; // página de Facebook de Costich Automotores: nunca se publica en otra
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const esperar = ms => new Promise(r => setTimeout(r, ms));
 const responder = (res, codigo, obj) => { res.statusCode = codigo; res.setHeader('Content-Type', 'application/json; charset=utf-8'); res.setHeader('Cache-Control', 'no-store'); res.end(JSON.stringify(obj)); };
@@ -18,26 +19,27 @@ async function pedir(url, opciones = {}, ms = 20000) {
   const c = new AbortController(), t = setTimeout(() => c.abort(), ms);
   try { return await fetch(url, Object.assign({}, opciones, { signal: c.signal })); } finally { clearTimeout(t); }
 }
-async function graph(ruta, params, metodo = 'POST') {
-  const headers = { Authorization: 'Bearer ' + process.env.META_PAGE_TOKEN };
+const conToken = token => async function graph(ruta, params, metodo = 'POST') {
+  const headers = { Authorization: 'Bearer ' + token };
   let url = GRAPH + ruta, body;
   if (metodo === 'GET') url += '?' + new URLSearchParams(params || {}); else { headers['Content-Type'] = 'application/json'; body = JSON.stringify(params || {}); }
   const r = await pedir(url, { method: metodo, headers, body });
   const j = await r.json().catch(() => ({}));
   if (!r.ok || j.error) { const e = new Error('Meta: ' + ((j.error && (j.error.error_user_msg || j.error.message)) || 'respondió ' + r.status)); e.rechazado = r.status < 500; throw e; }
   return j;
-}
+};
 // La última llamada es la que publica: si se corta sin respuesta, el post puede haber salido igual.
-async function publicarFinal(ruta, params) {
+async function publicarFinal(graph, ruta, params) {
   try { return await graph(ruta, params); }
   catch (e) { if (!e.rechazado) { const x = new Error('Meta no confirmó la publicación. Mirá si salió antes de reintentar.'); x.dudoso = true; throw x; } throw e; }
 }
 async function facebook(cuenta, texto, fotos) {
+  const { graph } = cuenta;
   const ids = await Promise.all(fotos.map(url => graph(cuenta.id + '/photos', { url, published: false })));
-  const p = await publicarFinal(cuenta.id + '/feed', { message: texto, attached_media: ids.map(x => ({ media_fbid: x.id })) });
+  const p = await publicarFinal(graph, cuenta.id + '/feed', { message: texto, attached_media: ids.map(x => ({ media_fbid: x.id })) });
   return { id: p.id, url: 'https://www.facebook.com/' + p.id };
 }
-async function listo(id) {
+async function listo(graph, id) {
   for (let i = 0; i < 15; i++) {
     const { status_code: s } = await graph(id, { fields: 'status_code' }, 'GET');
     if (s === 'FINISHED') return;
@@ -47,24 +49,29 @@ async function listo(id) {
   throw new Error('Instagram tardó demasiado en procesar las fotos. Reintentá en unos minutos.');
 }
 async function instagram(cuenta, texto, fotos) {
+  const { graph } = cuenta;
   const ig = cuenta.instagram && cuenta.instagram.id;
   if (!ig) throw new Error('La página de Facebook no tiene una cuenta profesional de Instagram vinculada.');
   let cont;
   if (fotos.length === 1) cont = await graph(ig + '/media', { image_url: fotos[0], caption: texto });
   else {
     const hijos = await Promise.all(fotos.map(image_url => graph(ig + '/media', { image_url, is_carousel_item: true })));
-    await Promise.all(hijos.map(x => listo(x.id)));
+    await Promise.all(hijos.map(x => listo(graph, x.id)));
     cont = await graph(ig + '/media', { media_type: 'CAROUSEL', children: hijos.map(x => x.id).join(','), caption: texto });
   }
-  await listo(cont.id);
-  const p = await publicarFinal(ig + '/media_publish', { creation_id: cont.id });
+  await listo(graph, cont.id);
+  const p = await publicarFinal(graph, ig + '/media_publish', { creation_id: cont.id });
   const { permalink } = await graph(p.id, { fields: 'permalink' }, 'GET').catch(() => ({}));
   return { id: p.id, url: permalink || null };
 }
 const PUBLICAR = { facebook, instagram };
 async function cuentaMeta() {
-  const me = await graph('me', { fields: 'id,name,instagram_business_account{id,username}' }, 'GET');
-  return { id: me.id, nombre: me.name, instagram: me.instagram_business_account || null };
+  const token = process.env.META_PAGE_TOKEN.trim(), campos = 'id,name,instagram_business_account{id,username}', graph = conToken(token);
+  // Token de usuario del sistema: con él se pide el de la página. Si no lista páginas, el token ya es el de la página.
+  const lista = await graph('me/accounts', { fields: campos + ',access_token', limit: 100 }, 'GET').catch(() => null);
+  const pag = lista && lista.data && lista.data.length ? lista.data.find(p => p.id === PAGINA) : await graph('me', { fields: campos }, 'GET');
+  if (!pag || pag.id !== PAGINA) throw new Error('El token no tiene acceso a la página de Facebook de Costich Automotores');
+  return { id: pag.id, nombre: pag.name, instagram: pag.instagram_business_account || null, graph: pag.access_token ? conToken(pag.access_token) : graph };
 }
 
 async function handler(req, res) {
