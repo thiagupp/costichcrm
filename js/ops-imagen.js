@@ -84,7 +84,7 @@
   Ops.imagenRedes = function (v) {
     const fotos = (Array.isArray(v.fotos) && v.fotos.length ? v.fotos : [v.foto_url]).filter(Boolean);
     const web = (Ops.datos.parametros || {}).web || {};
-    const op = { formato: 'post', idx: 0, precio: true, etiqueta: '', leyenda: 'Recibimos tu usado · Financiación', whatsapp: telVisible(web.whatsapp), foto: null, logo: null };
+    const op = { formato: 'post', idx: 0, precio: false, etiqueta: '', leyenda: 'Recibimos tu usado · Financiación', whatsapp: telVisible(web.whatsapp), foto: null, logo: null };
     const canvas = h('canvas', { style: 'width:100%;max-width:420px;border-radius:14px;border:1px solid #333;display:block;margin:0 auto', 'aria-label': 'Vista previa de la imagen' });
     const estado = h('div', { class: 'ops-muted', style: 'font-size:12.5px;text-align:center;min-height:18px' });
     const d = h('dialog', { class: 'ops-sheet' }), x = h('button', { class: 'ops-x', type: 'button' }, '×'); x.onclick = () => d.close();
@@ -115,7 +115,7 @@
 
     const selFormato = h('div', { class: 'ops-row' }, Object.entries(FORMATOS).map(([k, f]) => { const b = btn(f.nombre, 'sm ' + (k === op.formato ? 'primary' : 'ghost'), () => { op.formato = k; selFormato.querySelectorAll('button').forEach(z => z.className = 'ops-btn sm ' + (z === b ? 'primary' : 'ghost')); redibujar(); }); return b; }));
     const minis = fotos.length > 1 ? h('div', { style: 'display:flex;gap:6px;overflow-x:auto;padding-bottom:4px' }, fotos.map((u, i) => { const b = h('button', { type: 'button', 'aria-label': 'Usar foto ' + (i + 1), style: 'flex:0 0 72px;height:54px;border-radius:8px;border:2px solid ' + (i ? 'transparent' : ROJO) + ';background:#111 center/cover;padding:0;cursor:pointer' }); b.style.backgroundImage = 'url("' + u.replace(/"/g, '%22') + '")'; b.onclick = () => { op.idx = i; minis.querySelectorAll('button').forEach(z => z.style.borderColor = z === b ? ROJO : 'transparent'); redibujar(); }; return b; })) : null;
-    const chkPrecio = h('input', { type: 'checkbox', checked: '' }); chkPrecio.onchange = () => { op.precio = chkPrecio.checked; redibujar(); };
+    const chkPrecio = h('input', { type: 'checkbox' }); chkPrecio.onchange = () => { op.precio = chkPrecio.checked; redibujar(); };
     const etiqueta = h('select', { class: 'ops-input' }, [['', 'Sin etiqueta'], ['NUEVO INGRESO', 'Nuevo ingreso'], ['OPORTUNIDAD', 'Oportunidad'], ['ÚNICO DUEÑO', 'Único dueño'], ['IMPECABLE', 'Impecable']].map(([val, t]) => h('option', { value: val }, t)));
     etiqueta.onchange = () => { op.etiqueta = etiqueta.value; redibujar(); };
     const leyenda = h('input', { class: 'ops-input', value: op.leyenda, maxlength: 60 }); let tLey; leyenda.oninput = () => { clearTimeout(tLey); tLey = setTimeout(() => { op.leyenda = leyenda.value.trim(); redibujar(); }, 300); };
@@ -140,7 +140,7 @@
     const logo = await cargarImg('/assets/costich-logo-original.webp').catch(() => null);
     for (let i = 0; i < fotos.length; i++) {
       let foto; try { foto = await cargarFoto(fotos[i]); } catch (e) { if (!i) throw e; continue; } // sin la portada no se publica
-      if (!i) { await dibujar(canvas, v, { formato: 'post', precio: true, etiqueta: 'NUEVO INGRESO', leyenda: 'Recibimos tu usado · Financiación', whatsapp: telVisible(web.whatsapp), foto, logo }); salida.push(await guardar(1)); }
+      if (!i) { await dibujar(canvas, v, { formato: 'post', precio: false, etiqueta: 'NUEVO INGRESO', leyenda: 'Recibimos tu usado · Financiación', whatsapp: telVisible(web.whatsapp), foto, logo }); salida.push(await guardar(1)); }
       const W = canvas.width = 1080, H = canvas.height = 1350, ctx = canvas.getContext('2d'), k = Math.min(W / foto.width, H / foto.height), w = foto.width * k, a = foto.height * k;
       if (fotos.length > 1 && salida.length < max) {
         ctx.filter = 'blur(40px)'; cubrir(ctx, foto, -60, -60, W + 120, H + 120); ctx.filter = 'none'; ctx.fillStyle = 'rgba(11,5,5,.65)'; ctx.fillRect(0, 0, W, H); // el velo alcanza si el iPhone no soporta desenfoque

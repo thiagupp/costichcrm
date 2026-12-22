@@ -55,7 +55,7 @@
       if (!Ops.esAdmin() || (!r.conectado && !activo())) return;
       acciones.append(btn(activo() ? 'Apagar' : 'Activar', activo() ? 'ghost' : 'primary', async () => {
         const nuevo = !activo();
-        if (nuevo && !confirm('Desde ahora, cada unidad que alguien del equipo publique en la web sale automáticamente en Facebook' + (r.instagram ? ' e Instagram' : '') + ' con su precio público. Las que ya están en la web no se publican solas. ¿Activar?')) return;
+        if (nuevo && !confirm('Desde ahora, cada unidad que alguien del equipo publique en la web sale automáticamente en Facebook' + (r.instagram ? ' e Instagram' : '') + ' sin mostrar el precio, con una invitación a consultar. Las que ya están en la web no se publican solas. ¿Activar?')) return;
         try { await Ops.q(db.from('parametros').upsert({ clave: 'redes', valor: { activo: nuevo }, descripcion: 'Publicación automática en Facebook e Instagram' }, { onConflict: 'clave' }).select('clave').maybeSingle()); await Ops.recargar(); render(); } catch (e) { Ops.err(e); }
       }));
     }).catch(e => { estado.textContent = 'No se pudo verificar la conexión: ' + e.message; });

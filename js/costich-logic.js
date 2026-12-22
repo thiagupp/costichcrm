@@ -928,13 +928,24 @@
   function slugVehiculo(v) {
     return norm([v.marca, v.modelo, v.version, v.anio].filter(Boolean).join(' ')).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '-' + String(v.id || '').slice(0, 6);
   }
+  // En redes no se muestra el precio: se invita a consultar. La frase depende de la unidad, así la vista previa coincide con lo publicado.
+  const LLAMADOS = [
+    '💬 Consultá precio y formas de pago: te respondemos al toque.',
+    '📲 Pedinos el precio y coordinemos una visita para que lo veas.',
+    '🔑 ¿Te gusta para vos? Consultanos precio y financiación.',
+    '🤝 Escribinos y te pasamos precio, opciones de pago y toma de tu usado.',
+  ];
+  const CON_PRECIO = /(\$|\bu\$?s|\busd|\bars)\s*\d|\d\s*(pesos|d[oó]lares|millones|millón|palos|usd|u\$s)|\bprecio\b[^\n]*\d/i;
+  const llamadoAccion = v => LLAMADOS[[...String(v.id || describirVehiculo(v))].reduce((a, c) => a + c.charCodeAt(0), 0) % LLAMADOS.length];
   function textoPublicacion(v, canal, cfg = {}) {
     const precio = v.precio_publico ? fmtMonto(v.precio_publico, v.moneda_publica || v.moneda || 'ARS') : 'Consultar';
     const lineas = [describirVehiculo(v), v.kilometraje ? Number(v.kilometraje).toLocaleString('es-AR') + ' km' : null, v.combustible, v.color].filter(Boolean);
-    const base = '🚗 ' + lineas.join(' · ') + '\n💲 ' + precio + '\n📍 Costich Automotores · Puerto San Julián' + (v.descripcion_publica ? '\n\n' + v.descripcion_publica : '');
+    const enRedes = ['instagram', 'facebook', 'tiktok'].includes(canal);
+    const descripcion = enRedes ? String(v.descripcion_publica || '').split('\n').filter(x => !CON_PRECIO.test(x)).join('\n').trim() : v.descripcion_publica;
+    const base = '🚗 ' + lineas.join(' · ') + (enRedes ? '' : '\n💲 ' + precio) + '\n📍 Costich Automotores · Puerto San Julián' + (descripcion ? '\n\n' + descripcion : '') + (enRedes ? '\n\n' + llamadoAccion(v) : '');
     if (canal === 'instagram' || canal === 'tiktok') return base + '\n\nRecibimos permutas · Entregas en toda Santa Cruz\nEscribinos por WhatsApp 👉 link en bio\n\n#CostichAutomotores #' + (v.marca || '').replace(/\W/g, '') + ' #' + (v.modelo || '').replace(/\W/g, '') + ' #SanJulian #SantaCruz #Usados';
-    if (canal === 'facebook') return base + '\n\nRecibimos permutas y organizamos entregas en la provincia. Consultá por WhatsApp' + (cfg.whatsapp ? ': wa.me/' + cfg.whatsapp : '.') ;
-    if (canal === 'whatsapp_estado') return describirVehiculo(v) + ' · ' + precio + ' · Consultame 👇';
+    if (canal === 'facebook') return base + '\n\nRecibimos permutas y organizamos entregas en la provincia.\nEscribinos por WhatsApp' + (cfg.whatsapp ? ': wa.me/' + cfg.whatsapp : '.') ;
+    if (canal === 'whatsapp_estado') return describirVehiculo(v) + ' · Consultame precio 👇';
     return base;
   }
 

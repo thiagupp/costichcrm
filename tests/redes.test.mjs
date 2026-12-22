@@ -40,7 +40,7 @@ test('redes: publica carrusel en Facebook e Instagram sin datos internos y no re
   const m = mundo(), r = await llamar();
   assert.equal(r.codigo, 200); assert.deepEqual(r.salida.canales.map(c => c.ok), [true, true]);
   assert.deepEqual(m.filas.map(f => f.estado), ['Publicado', 'Publicado']); assert.ok(m.filas.every(f => f.remote_id));
-  const textos = JSON.stringify(m.llamadas); assert.match(textos, /41\.000\.000/); assert.doesNotMatch(textos, /33333333|33\.333|AA111BB/);
+  const textos = JSON.stringify(m.llamadas); assert.match(textos, /precio/i); assert.doesNotMatch(textos, /41\.?000\.?000|33333333|33\.333|AA111BB/);
   const publicaciones = () => m.llamadas.filter(l => /feed$|media_publish$/.test(l.ruta)).length; assert.equal(publicaciones(), 2);
   const otra = await llamar(); assert.ok(otra.salida.canales.every(c => c.omitido)); assert.equal(publicaciones(), 2);
 });
@@ -72,4 +72,10 @@ test('redes: solo fotos JPG del almacenamiento de Costich', () => {
 test('redes: con token de usuario del sistema publica como la página de Costich y nunca en otra', async () => {
   let m = mundo({ sistema: true }); assert.deepEqual((await llamar()).salida.canales.map(c => c.ok), [true, true]);
   for (const sistema of [true, false]) { m = mundo({ sistema, pagina: '999' }); const r = await llamar(); assert.equal(r.codigo, 502); assert.match(r.salida.error, /no tiene acceso/); assert.ok(m.filas.every(f => f.estado === 'Pendiente')); }
+});
+
+test('redes: nunca muestra el precio, ni siquiera si está escrito en la descripción', async () => {
+  const m = mundo({ vehiculo: { descripcion_publica: 'Único dueño, service al día.\nPrecio: 41.000.000\nOportunidad $ 41000000\nSale 41 millones\nU$S 30.000 contado\nMotor 2.8, 5 puertas.' } });
+  assert.equal((await llamar()).codigo, 200);
+  for (const t of m.llamadas.map(l => l.cuerpo && (l.cuerpo.message || l.cuerpo.caption)).filter(Boolean)) { assert.doesNotMatch(t, /41|30\.000|\$/); assert.match(t, /Único dueño/); assert.match(t, /Motor 2\.8, 5 puertas/); assert.match(t, /precio/i); }
 });
