@@ -131,4 +131,23 @@
     document.body.append(d); d.onclose = () => d.remove(); d.showModal();
     redibujar();
   };
+
+  // Piezas para la publicación automática: placa con datos + el resto de las fotos completas en 4:5 (Instagram recorta todo como la primera).
+  Ops.piezasRedes = async function (v, max = 10) {
+    const fotos = (Array.isArray(v.fotos) && v.fotos.length ? v.fotos : [v.foto_url]).filter(Boolean).slice(0, max);
+    const web = (Ops.datos.parametros || {}).web || {}, canvas = document.createElement('canvas'), salida = [];
+    const guardar = n => new Promise((ok, mal) => canvas.toBlob(b => b ? ok(new File([b], 'redes-' + n + '.jpg', { type: 'image/jpeg' })) : mal(new Error('No se pudo armar la imagen')), 'image/jpeg', 0.88));
+    const logo = await cargarImg('/assets/costich-logo-original.webp').catch(() => null);
+    for (let i = 0; i < fotos.length; i++) {
+      let foto; try { foto = await cargarFoto(fotos[i]); } catch (e) { if (!i) throw e; continue; } // sin la portada no se publica
+      if (!i) { await dibujar(canvas, v, { formato: 'post', precio: true, etiqueta: 'NUEVO INGRESO', leyenda: 'Recibimos tu usado · Financiación', whatsapp: telVisible(web.whatsapp), foto, logo }); salida.push(await guardar(1)); }
+      const W = canvas.width = 1080, H = canvas.height = 1350, ctx = canvas.getContext('2d'), k = Math.min(W / foto.width, H / foto.height), w = foto.width * k, a = foto.height * k;
+      if (fotos.length > 1 && salida.length < max) {
+        ctx.filter = 'blur(40px)'; cubrir(ctx, foto, -60, -60, W + 120, H + 120); ctx.filter = 'none'; ctx.fillStyle = 'rgba(11,5,5,.65)'; ctx.fillRect(0, 0, W, H); // el velo alcanza si el iPhone no soporta desenfoque
+        ctx.drawImage(foto, (W - w) / 2, (H - a) / 2, w, a); salida.push(await guardar(i + 2));
+      }
+    }
+    if (!salida.length) throw new Error('La unidad no tiene fotos.');
+    return salida;
+  };
 })();

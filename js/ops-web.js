@@ -25,7 +25,7 @@
     root.append(h('div', { class: 'ops-page' },
       h('div', { class: 'ops-page-head' }, h('div', { style: 'flex:1' }, h('h2', {}, 'Web y publicaciones'), h('p', {}, 'La web muestra solo unidades aprobadas, con precio público y datos confirmados. Costos, márgenes y clientes nunca salen del CRM.')), h('a', { class: 'ops-btn', href: URL_WEB(), target: '_blank', rel: 'noopener' }, 'Ver web ↗')),
       h('div', { class: 'ops-card ops-scroll' }, h('table', { class: 'ops-table' }, h('thead', {}, h('tr', {}, ['Unidad', 'Etapa', 'Precio público', 'Web', 'Canales', ''].map(x => h('th', {}, x)))), h('tbody', {}, filas.length ? filas : h('tr', {}, h('td', { colspan: 6, class: 'ops-empty' }, 'Sin unidades.'))))),
-      tarjetaTestimonios()));
+      Ops.redes ? Ops.redes.tarjeta() : null, tarjetaTestimonios()));
   };
 
   function tarjetaTestimonios() {
@@ -110,7 +110,7 @@
     });
     const publicada = !!v.publicar_web;
     const faltan = [!v.precio_publico && 'precio público', !(fotos.length || v.foto_url) && 'al menos una foto', !v.marca && 'marca', !v.modelo && 'modelo'].filter(Boolean);
-    const publicar = btn(publicada ? 'Retirar de la web' : 'Publicar en la web', publicada ? 'ghost' : 'primary', async () => {
+    const publicar = btn(publicada ? 'Retirar de la web' : Ops.redes && Ops.redes.activo() && v.estado === 'Disponible' ? 'Publicar en la web y redes' : 'Publicar en la web', publicada ? 'ghost' : 'primary', async () => {
       try {
         if (publicada) { if (!confirm('¿Retirar la unidad de la web?')) return; await actualizar(v, { publicar_web: false }, 'Retirada de la web'); await marcarWeb(v, 'Retirado'); }
         else {
@@ -118,6 +118,7 @@
           const slug = v.slug || L.slugVehiculo(v);
           await actualizar(v, { publicar_web: true, slug, etapa: v.estado === 'Disponible' ? 'Publicado' : v.etapa }, 'Publicada en la web');
           await marcarWeb(Object.assign({}, v, { slug }), 'Publicado');
+          if (Ops.redes && Ops.redes.activo() && v.estado === 'Disponible') Ops.redes.publicar(Ops.vehiculo(id) || v); // sigue solo y avisa al terminar
         }
         d.close(); Sec.abrir(id);
       } catch (e) { await marcarWeb(v, 'Error', e.message).catch(() => {}); Ops.err(e); }
@@ -150,9 +151,12 @@
         try { if (p) await Ops.q(db.from('publicaciones').update(fila).eq('id', p.id).select('id').maybeSingle()); else await Ops.q(db.from('publicaciones').insert(fila).select('id').maybeSingle()); await Ops.recargar(); d.close(); Sec.abrir(id); } catch (e) { Ops.err(e); }
       });
       const retirar = p && p.estado !== 'Retirado' ? btn('Marcar retirado', 'sm ghost', async () => { try { await Ops.q(db.from('publicaciones').update({ estado: 'Retirado', accion_pendiente: null, ultimo_sync: new Date().toISOString() }).eq('id', p.id).select('id').maybeSingle()); await Ops.recargar(); d.close(); Sec.abrir(id); } catch (e) { Ops.err(e); } }) : null;
+      const auto = Ops.redes && Ops.redes.activo() && Ops.redes.CANALES.includes(c);
+      const ahora = auto && publicada && v.estado === 'Disponible' && (!p || (!p.remote_id && ['Borrador', 'Pendiente', 'Error', 'Retirado'].includes(p.estado))) ? btn(p && p.estado === 'Error' ? 'Reintentar' : 'Publicar ahora', 'sm primary', () => { if (!confirm('Se publica en Facebook e Instagram, en los que todavía no haya salido. ¿Confirmás?')) return; d.close(); Ops.redes.publicar(Ops.vehiculo(id) || v); }) : null;
       return h('details', { class: 'ops-card', open: p && p.accion_pendiente ? true : undefined }, h('summary', { style: 'cursor:pointer;font-weight:600' }, nombre + ' · ', h('span', { class: 'ops-state ' + (!p ? 'off' : p.accion_pendiente || p.estado === 'Desactualizado' ? 'warn' : p.estado === 'Error' ? 'bad' : 'ok') }, p ? p.estado : 'Sin publicar')),
         p && p.accion_pendiente ? h('div', { class: 'ops-banner', style: 'margin:8px 0' }, 'Acción pendiente: ' + p.accion_pendiente) : null,
-        h('p', { class: 'ops-muted', style: 'font-size:12.5px' }, 'Publicación directa no conectada: copiá el texto, subí las fotos desde el teléfono y registrá el enlace.'), area, h('div', { class: 'ops-row', style: 'margin-top:6px' }, copiar, urlIn, hecho, retirar));
+        p && p.error ? h('div', { class: 'ops-banner', style: 'margin:8px 0' }, p.error) : null,
+        h('p', { class: 'ops-muted', style: 'font-size:12.5px' }, auto ? (p && p.remote_id ? 'Publicado automáticamente.' : 'Sale solo al publicar en la web. También podés publicarlo ahora.') : 'Copiá el texto, subí las fotos desde el teléfono y registrá el enlace.'), area, h('div', { class: 'ops-row', style: 'margin-top:6px' }, ahora, copiar, urlIn, hecho, retirar));
     });
     const auditar = Ops.esAdmin() ? btn('Historial de cambios', 'sm ghost', async () => {
       try { const rows = await Ops.q(db.from('auditoria').select('*').eq('tabla', 'vehiculos').eq('registro_id', v.id).order('created_at', { ascending: false }).limit(30)); alert(rows.map(r => new Date(r.created_at).toLocaleString('es-AR', { timeZone: L.TZ }) + ' · ' + r.accion + ' · ' + (r.origen || '') + ' · ' + Ops.nombreUsuario(r.usuario_id) + '\n   ' + Object.keys(r.cambios || {}).filter(k => r.accion === 'update').join(', ')).join('\n') || 'Sin cambios registrados'); } catch (e) { Ops.err(e); }

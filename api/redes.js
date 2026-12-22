@@ -1,0 +1,120 @@
+/* Publica una unidad en Facebook e Instagram con la API oficial de Meta.
+   - Solo con sesión de un integrante del equipo; todo se lee y se escribe con SU permiso (RLS), sin clave de servicio.
+   - Solo si el administrador activó la publicación automática (parametros.redes.activo) y la unidad está disponible y en la web.
+   - El texto se arma acá con datos públicos de la base: no se acepta texto del navegador.
+   - Cada canal se "toma" con un cambio de estado atómico: dos toques o dos personas no publican dos veces.
+   Variable de entorno en Vercel: META_PAGE_TOKEN (token de la página, sin vencimiento). Nunca sale del servidor. */
+const L = require('../js/costich-logic.js');
+const SUPABASE_URL = 'https://lvfcgfumjohlrqwcyuxp.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_IpaCrf4TsETUdlPeHDMGAg_1RJvSSpj';
+const FOTOS = SUPABASE_URL + '/storage/v1/object/public/costich-vehicle-photos/';
+const GRAPH = 'https://graph.facebook.com/' + (process.env.META_API_VERSION || 'v27.0') + '/';
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const esperar = ms => new Promise(r => setTimeout(r, ms));
+const responder = (res, codigo, obj) => { res.statusCode = codigo; res.setHeader('Content-Type', 'application/json; charset=utf-8'); res.setHeader('Cache-Control', 'no-store'); res.end(JSON.stringify(obj)); };
+const fotoValida = u => typeof u === 'string' && u.startsWith(FOTOS) && !u.includes('..') && /\.jpe?g$/i.test(u);
+
+async function pedir(url, opciones = {}, ms = 20000) {
+  const c = new AbortController(), t = setTimeout(() => c.abort(), ms);
+  try { return await fetch(url, Object.assign({}, opciones, { signal: c.signal })); } finally { clearTimeout(t); }
+}
+async function graph(ruta, params, metodo = 'POST') {
+  const headers = { Authorization: 'Bearer ' + process.env.META_PAGE_TOKEN };
+  let url = GRAPH + ruta, body;
+  if (metodo === 'GET') url += '?' + new URLSearchParams(params || {}); else { headers['Content-Type'] = 'application/json'; body = JSON.stringify(params || {}); }
+  const r = await pedir(url, { method: metodo, headers, body });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || j.error) { const e = new Error('Meta: ' + ((j.error && (j.error.error_user_msg || j.error.message)) || 'respondió ' + r.status)); e.rechazado = r.status < 500; throw e; }
+  return j;
+}
+// La última llamada es la que publica: si se corta sin respuesta, el post puede haber salido igual.
+async function publicarFinal(ruta, params) {
+  try { return await graph(ruta, params); }
+  catch (e) { if (!e.rechazado) { const x = new Error('Meta no confirmó la publicación. Mirá si salió antes de reintentar.'); x.dudoso = true; throw x; } throw e; }
+}
+async function facebook(cuenta, texto, fotos) {
+  const ids = await Promise.all(fotos.map(url => graph(cuenta.id + '/photos', { url, published: false })));
+  const p = await publicarFinal(cuenta.id + '/feed', { message: texto, attached_media: ids.map(x => ({ media_fbid: x.id })) });
+  return { id: p.id, url: 'https://www.facebook.com/' + p.id };
+}
+async function listo(id) {
+  for (let i = 0; i < 15; i++) {
+    const { status_code: s } = await graph(id, { fields: 'status_code' }, 'GET');
+    if (s === 'FINISHED') return;
+    if (s === 'ERROR' || s === 'EXPIRED') throw new Error('Instagram no pudo procesar las fotos.');
+    await esperar(2000);
+  }
+  throw new Error('Instagram tardó demasiado en procesar las fotos. Reintentá en unos minutos.');
+}
+async function instagram(cuenta, texto, fotos) {
+  const ig = cuenta.instagram && cuenta.instagram.id;
+  if (!ig) throw new Error('La página de Facebook no tiene una cuenta profesional de Instagram vinculada.');
+  let cont;
+  if (fotos.length === 1) cont = await graph(ig + '/media', { image_url: fotos[0], caption: texto });
+  else {
+    const hijos = await Promise.all(fotos.map(image_url => graph(ig + '/media', { image_url, is_carousel_item: true })));
+    await Promise.all(hijos.map(x => listo(x.id)));
+    cont = await graph(ig + '/media', { media_type: 'CAROUSEL', children: hijos.map(x => x.id).join(','), caption: texto });
+  }
+  await listo(cont.id);
+  const p = await publicarFinal(ig + '/media_publish', { creation_id: cont.id });
+  const { permalink } = await graph(p.id, { fields: 'permalink' }, 'GET').catch(() => ({}));
+  return { id: p.id, url: permalink || null };
+}
+const PUBLICAR = { facebook, instagram };
+async function cuentaMeta() {
+  const me = await graph('me', { fields: 'id,name,instagram_business_account{id,username}' }, 'GET');
+  return { id: me.id, nombre: me.name, instagram: me.instagram_business_account || null };
+}
+
+async function handler(req, res) {
+  if (!['GET', 'POST'].includes(req.method)) return responder(res, 405, { error: 'Método no permitido' });
+  const auth = String(req.headers.authorization || '');
+  if (!/^Bearer [\w.-]{20,}$/.test(auth)) return responder(res, 401, { error: 'Sesión requerida' });
+  const rest = async (ruta, opciones = {}) => {
+    const r = await pedir(SUPABASE_URL + '/rest/v1/' + ruta, Object.assign({}, opciones, { headers: { apikey: SUPABASE_KEY, Authorization: auth, 'Content-Type': 'application/json', Prefer: 'return=representation' } }), 8000);
+    if (r.status === 401) { const e = new Error('Sesión inválida'); e.codigo = 401; throw e; }
+    if (!r.ok) throw new Error('La base respondió ' + r.status);
+    return r.json();
+  };
+  try {
+    // parametros solo lo lee el equipo (RLS): si no vuelve nada, no es un integrante.
+    const filas = await rest('parametros?clave=in.(web,redes)&select=clave,valor');
+    const par = Object.fromEntries((filas || []).map(f => [f.clave, f.valor]));
+    if (!par.web) return responder(res, 403, { error: 'Solo el equipo de Costich puede publicar' });
+    if (!process.env.META_PAGE_TOKEN) return responder(res, req.method === 'GET' ? 200 : 503, { conectado: false, error: 'Falta conectar la cuenta de Meta' });
+    if (req.method === 'GET') {
+      try { const c = await cuentaMeta(); return responder(res, 200, { conectado: true, pagina: c.nombre, instagram: c.instagram && c.instagram.username || null }); }
+      catch (e) { return responder(res, 200, { conectado: false, error: e.message }); }
+    }
+    if (!(par.redes && par.redes.activo === true)) return responder(res, 409, { error: 'La publicación automática está apagada' });
+    let cuerpo = req.body; if (typeof cuerpo === 'string') { try { cuerpo = JSON.parse(cuerpo); } catch (e) { cuerpo = null; } }
+    const id = cuerpo && cuerpo.vehiculo_id;
+    if (!UUID.test(String(id || ''))) return responder(res, 400, { error: 'Unidad inválida' });
+    const [v] = await rest('vehiculos?id=eq.' + id + '&select=id,marca,modelo,version,anio,kilometraje,combustible,color,precio_publico,moneda_publica,moneda,descripcion_publica,estado,publicar_web');
+    if (!v || !v.publicar_web || v.estado !== 'Disponible' || !v.precio_publico) return responder(res, 409, { error: 'La unidad tiene que estar disponible, en la web y con precio público' });
+    const cuenta = await cuentaMeta();
+    const canales = await Promise.all(Object.keys(PUBLICAR).map(async canal => {
+      const [fila] = await rest('publicaciones?vehiculo_id=eq.' + id + '&canal=eq.' + canal + '&modo=eq.automatico&estado=in.(Pendiente,Error)&remote_id=is.null', { method: 'PATCH', body: JSON.stringify({ estado: 'Programado', error: null }) });
+      if (!fila) return { canal, omitido: true };
+      const guardar = c => rest('publicaciones?id=eq.' + fila.id, { method: 'PATCH', body: JSON.stringify(Object.assign({ intentos: (fila.intentos || 0) + 1, ultimo_sync: new Date().toISOString() }, c)) });
+      let hecho;
+      try {
+        const fotos = (Array.isArray(fila.medios) ? fila.medios : []).filter(fotoValida).slice(0, 10);
+        if (!fotos.length) throw new Error('Faltan las fotos preparadas para redes.');
+        const texto = L.textoPublicacion(v, canal, par.web);
+        hecho = await PUBLICAR[canal](cuenta, texto, fotos);
+        await guardar({ estado: 'Publicado', remote_id: hecho.id, url: hecho.url, texto, accion_pendiente: null });
+        return { canal, ok: true, url: hecho.url };
+      } catch (e) {
+        if (hecho) return { canal, ok: true, url: hecho.url, aviso: 'Salió publicado, pero no se pudo anotar en el CRM. No lo reintentes.' }; // queda "Programado": no se puede volver a tomar
+        // Si no se sabe si salió, queda "Programado" para que nada lo reintente solo.
+        await guardar({ estado: e.dudoso ? 'Programado' : 'Error', error: e.message, accion_pendiente: e.dudoso ? 'Revisar si salió publicado' : 'Reintentar publicación' }).catch(() => {});
+        return { canal, ok: false, error: e.message };
+      }
+    }));
+    return responder(res, 200, { canales });
+  } catch (e) { return responder(res, e.codigo || 502, { error: e.name === 'AbortError' ? 'Tardó demasiado en responder' : e.message }); }
+}
+module.exports = handler;
+module.exports.fotoValida = fotoValida;
