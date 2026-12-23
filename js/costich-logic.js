@@ -937,12 +937,17 @@
   ];
   const CON_PRECIO = /(\$|\bu\$?s|\busd|\bars)\s*\d|\d\s*(pesos|d[oó]lares|millones|millón|palos|usd|u\$s)|\bprecio\b[^\n]*\d/i;
   const llamadoAccion = v => LLAMADOS[[...String(v.id || describirVehiculo(v))].reduce((a, c) => a + c.charCodeAt(0), 0) % LLAMADOS.length];
+  const VENDIDO = '🔴 VENDIDO';
+  // El post en Facebook tiene que decir "vendido" si y solo si la unidad está vendida (si se anula la venta, vuelve al texto normal).
+  const avisoVendidoPendiente = (v, p) => !!(v && p && p.canal === 'facebook' && p.remote_id && (v.estado === 'Vendido') !== String(p.texto || '').startsWith(VENDIDO));
   function textoPublicacion(v, canal, cfg = {}) {
+    const vendido = v.estado === 'Vendido';
+    if (vendido && canal === 'whatsapp_estado') return VENDIDO + ' · ' + describirVehiculo(v) + ' · ¡Gracias por confiar!';
     const precio = v.precio_publico ? fmtMonto(v.precio_publico, v.moneda_publica || v.moneda || 'ARS') : 'Consultar';
     const lineas = [describirVehiculo(v), v.kilometraje ? Number(v.kilometraje).toLocaleString('es-AR') + ' km' : null, v.combustible, v.color].filter(Boolean);
-    const enRedes = ['instagram', 'facebook', 'tiktok'].includes(canal);
+    const enRedes = vendido || ['instagram', 'facebook', 'tiktok'].includes(canal);
     const descripcion = enRedes ? String(v.descripcion_publica || '').split('\n').filter(x => !CON_PRECIO.test(x)).join('\n').trim() : v.descripcion_publica;
-    const base = '🚗 ' + lineas.join(' · ') + (enRedes ? '' : '\n💲 ' + precio) + '\n📍 Costich Automotores · Puerto San Julián' + (descripcion ? '\n\n' + descripcion : '') + (enRedes ? '\n\n' + llamadoAccion(v) : '');
+    const base = (vendido ? VENDIDO + '\n¡Gracias por confiar en Costich Automotores!\n\n' : '') + '🚗 ' + lineas.join(' · ') + (enRedes ? '' : '\n💲 ' + precio) + '\n📍 Costich Automotores · Puerto San Julián' + (descripcion ? '\n\n' + descripcion : '') + (vendido ? '\n\n🔎 ¿Buscás uno parecido? Escribinos y te ayudamos a encontrarlo.' : enRedes ? '\n\n' + llamadoAccion(v) : '');
     if (canal === 'instagram' || canal === 'tiktok') return base + '\n\nRecibimos permutas · Entregas en toda Santa Cruz\nEscribinos por WhatsApp 👉 link en bio\n\n#CostichAutomotores #' + (v.marca || '').replace(/\W/g, '') + ' #' + (v.modelo || '').replace(/\W/g, '') + ' #SanJulian #SantaCruz #Usados';
     if (canal === 'facebook') return base + '\n\nRecibimos permutas y organizamos entregas en la provincia.\nEscribinos por WhatsApp' + (cfg.whatsapp ? ': wa.me/' + cfg.whatsapp : '.') ;
     if (canal === 'whatsapp_estado') return describirVehiculo(v) + ' · Consultame precio 👇';
@@ -960,5 +965,5 @@
 
   return { TZ, norm, cap, partesAR, hoyAR, sumarDias, fechaLarga, parsearFecha, parsearHora, parsearMonto, detectarVehiculo, describirVehiculo, normalizarTelefono,
     detectarLocalidad, distanciaKm, LOCALIDADES, interpretar, resumirAcciones, fmtMonto, buscarClientes, normalizarUrl, origenDeUrl, parsearAviso, posibleDuplicado,
-    bajaDePrecio, calcularCompra, coincidencias, alertasOperativas, alertasAdministracion, alertasPosventa, alertasBusquedas, estadisticasWeb, planesValidos, simularCuotas, rankingVendedores, medioDesdeEnlace, numeroALetras, tasarPermuta, extraerPrecios, slugVehiculo, textoPublicacion, extraerNombre, detectarPalabraClave };
+    bajaDePrecio, calcularCompra, coincidencias, alertasOperativas, alertasAdministracion, alertasPosventa, alertasBusquedas, estadisticasWeb, planesValidos, simularCuotas, rankingVendedores, medioDesdeEnlace, numeroALetras, tasarPermuta, extraerPrecios, slugVehiculo, textoPublicacion, avisoVendidoPendiente, extraerNombre, detectarPalabraClave };
 });

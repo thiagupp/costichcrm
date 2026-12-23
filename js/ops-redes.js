@@ -47,11 +47,31 @@
     finally { enCurso.delete(v.id); await Ops.recargar().catch(() => {}); }
   }
 
+  // Al vender (o anular la venta) se edita solo el texto del post de Facebook. Instagram no deja editar textos por API: queda para pegar a mano.
+  const intentadas = new Set();
+  async function avisarVenta(v, aMano) {
+    const clave = v.id + v.estado;
+    if (!activo() || (!aMano && intentadas.has(clave)) || !L.avisoVendidoPendiente(v, fila(v.id, 'facebook'))) return;
+    intentadas.add(clave);
+    try {
+      const [r] = (await llamar('POST', { vehiculo_id: v.id, accion: 'estado' })).canales;
+      if (r.ok) intentadas.delete(clave); // si más adelante se vuelve a vender, se avisa de nuevo
+      if (r.ok) Ops.toast(r.vendido ? 'Facebook ya avisa que se vendió ✔ En Instagram falta pegar el texto a mano.' : 'Facebook volvió al texto normal ✔ Revisá también Instagram.');
+      else if (r.error) Ops.toast('No se pudo editar el post de Facebook: ' + r.error, 'error');
+    } catch (e) { Ops.toast('No se pudo editar el post de Facebook: ' + e.message, 'error'); }
+    await Ops.recargar().catch(() => {});
+  }
+  const cargar = loadRemote;
+  loadRemote = async function () {
+    await cargar();
+    (async () => { for (const v of state.vehiculos.filter(x => !intentadas.has(x.id + x.estado) && L.avisoVendidoPendiente(x, fila(x.id, 'facebook')))) await avisarVenta(v); })();
+  };
+
   function tarjeta() {
     const estado = h('p', { class: 'ops-muted', style: 'margin:6px 0' }, 'Verificando la conexión…'), acciones = h('div', { class: 'ops-row' });
     const card = h('div', { class: 'ops-card' }, h('div', { class: 'ops-row', style: 'justify-content:space-between' }, h('h3', { style: 'margin:0' }, '📣 Publicación automática en redes'), h('span', { class: 'ops-state ' + (activo() ? 'ok' : 'off') }, activo() ? 'Activada' : 'Apagada')), estado, acciones);
     llamar('GET').then(r => {
-      estado.textContent = r.conectado ? 'Conectado a ' + r.pagina + (r.instagram ? ' y @' + r.instagram : ' (sin Instagram vinculado)') + '. ' + (activo() ? 'Cada unidad que publiques en la web sale también en Facebook e Instagram. TikTok queda como pendiente para subir a mano.' : 'Activala para que cada unidad nueva salga también en Facebook e Instagram.') : 'Sin conexión con Meta: ' + (r.error || 'falta configurarla') + '.';
+      estado.textContent = r.conectado ? 'Conectado a ' + r.pagina + (r.instagram ? ' y @' + r.instagram : ' (sin Instagram vinculado)') + '. ' + (activo() ? 'Cada unidad que publiques en la web sale también en Facebook e Instagram. Cuando se vende, el texto de Facebook se edita solo; en Instagram hay que pegarlo a mano. TikTok queda como pendiente para subir a mano.' : 'Activala para que cada unidad nueva salga también en Facebook e Instagram.') : 'Sin conexión con Meta: ' + (r.error || 'falta configurarla') + '.';
       if (!Ops.esAdmin() || (!r.conectado && !activo())) return;
       acciones.append(btn(activo() ? 'Apagar' : 'Activar', activo() ? 'ghost' : 'primary', async () => {
         const nuevo = !activo();
@@ -61,5 +81,5 @@
     }).catch(e => { estado.textContent = 'No se pudo verificar la conexión: ' + e.message; });
     return card;
   }
-  Ops.redes = { activo, publicar, tarjeta, CANALES };
+  Ops.redes = { activo, publicar, avisarVenta, tarjeta, CANALES };
 })();

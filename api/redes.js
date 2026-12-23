@@ -2,6 +2,7 @@
    - Solo con sesión de un integrante del equipo; todo se lee y se escribe con SU permiso (RLS), sin clave de servicio.
    - Solo si el administrador activó la publicación automática (parametros.redes.activo) y la unidad está disponible y en la web.
    - El texto se arma acá con datos públicos de la base: no se acepta texto del navegador.
+   - Con accion "estado" edita el texto del post de Facebook que ya salió, para avisar que la unidad se vendió. Instagram no permite editar textos por API.
    - Cada canal se "toma" con un cambio de estado atómico: dos toques o dos personas no publican dos veces.
    Variable de entorno en Vercel: META_PAGE_TOKEN (token de un usuario del sistema de Meta Business, o de la página). Nunca sale del servidor. */
 const L = require('../js/costich-logic.js');
@@ -99,6 +100,22 @@ async function handler(req, res) {
     const id = cuerpo && cuerpo.vehiculo_id;
     if (!UUID.test(String(id || ''))) return responder(res, 400, { error: 'Unidad inválida' });
     const [v] = await rest('vehiculos?id=eq.' + id + '&select=id,marca,modelo,version,anio,kilometraje,combustible,color,precio_publico,moneda_publica,moneda,descripcion_publica,estado,publicar_web');
+    if (cuerpo.accion === 'estado') {
+      const [fila] = await rest('publicaciones?vehiculo_id=eq.' + id + '&canal=eq.facebook&remote_id=not.is.null&select=id,canal,remote_id,texto');
+      if (!v || !L.avisoVendidoPendiente(v, fila)) return responder(res, 200, { canales: [{ canal: 'facebook', omitido: true }] });
+      const guardar = c => rest('publicaciones?id=eq.' + fila.id, { method: 'PATCH', body: JSON.stringify(c) });
+      try {
+        if (!new RegExp('^' + PAGINA + '_\\d+$').test(fila.remote_id)) throw new Error('La publicación no es de la página de Costich Automotores.');
+        const texto = L.textoPublicacion(v, 'facebook', par.web), cuenta = await cuentaMeta();
+        const r = await cuenta.graph(fila.remote_id, { message: texto });
+        if (r.success === false) throw new Error('Meta no aceptó el cambio.');
+        await guardar({ estado: 'Publicado', texto, error: null, accion_pendiente: null, ultimo_sync: new Date().toISOString() });
+        return responder(res, 200, { canales: [{ canal: 'facebook', ok: true, vendido: v.estado === 'Vendido' }] });
+      } catch (e) {
+        await guardar({ error: 'No se pudo editar el texto en Facebook: ' + e.message }).catch(() => {});
+        return responder(res, 200, { canales: [{ canal: 'facebook', ok: false, error: e.message }] });
+      }
+    }
     if (!v || !v.publicar_web || v.estado !== 'Disponible' || !v.precio_publico) return responder(res, 409, { error: 'La unidad tiene que estar disponible, en la web y con precio público' });
     const cuenta = await cuentaMeta();
     const canales = await Promise.all(Object.keys(PUBLICAR).map(async canal => {
