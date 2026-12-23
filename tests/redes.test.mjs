@@ -15,6 +15,7 @@ function mundo({ activo = true, miembro = true, medios = [FOTO + '1.jpg', FOTO +
     if (u.hostname.endsWith('supabase.co')) {
       if (u.pathname.endsWith('/parametros')) return json(miembro ? [{ clave: 'web', valor: { whatsapp: '5492975088614' } }, { clave: 'redes', valor: { activo } }] : []);
       if (u.pathname.endsWith('/vehiculos')) return json([Object.assign({ id: ID, marca: 'Toyota', modelo: 'Hilux', anio: 2020, precio_publico: 41000000, moneda_publica: 'ARS', estado: 'Disponible', publicar_web: true, costo: 33333333, patente: 'AA111BB' }, vehiculo)]);
+      if (!op.method) return json(filas.filter(x => 'eq.' + x.canal === u.searchParams.get('canal') && x.remote_id));
       const canal = u.searchParams.get('canal'), f = canal ? filas.find(x => 'eq.' + x.canal === canal && ['Pendiente', 'Error'].includes(x.estado) && !x.remote_id) : filas.find(x => 'eq.' + x.id === u.searchParams.get('id'));
       if (!f) return json([]);
       Object.assign(f, cuerpo); return json([f]);
@@ -78,4 +79,28 @@ test('redes: nunca muestra el precio, ni siquiera si está escrito en la descrip
   const m = mundo({ vehiculo: { descripcion_publica: 'Único dueño, service al día.\nPrecio: 41.000.000\nOportunidad $ 41000000\nSale 41 millones\nU$S 30.000 contado\nMotor 2.8, 5 puertas.' } });
   assert.equal((await llamar()).codigo, 200);
   for (const t of m.llamadas.map(l => l.cuerpo && (l.cuerpo.message || l.cuerpo.caption)).filter(Boolean)) { assert.doesNotMatch(t, /41|30\.000|\$/); assert.match(t, /Único dueño/); assert.match(t, /Motor 2\.8, 5 puertas/); assert.match(t, /precio/i); }
+});
+
+const POST_FB = '401399836390692_55', estado = () => llamar({ vehiculo_id: ID, accion: 'estado' });
+function publicado(op, texto = '🚗 Toyota Hilux 2020') { const m = mundo(op); m.filas.forEach(f => Object.assign(f, { estado: 'Desactualizado', remote_id: f.canal === 'facebook' ? POST_FB : 'IG_9', texto })); return m; }
+test('redes: al venderse edita el post de Facebook una sola vez, sin precio y sin tocar Instagram', async () => {
+  const m = publicado({ vehiculo: { estado: 'Vendido', publicar_web: false, descripcion_publica: 'Único dueño\nPrecio 41.000.000' } }), r = await estado();
+  assert.deepEqual(r.salida.canales, [{ canal: 'facebook', ok: true, vendido: true }]);
+  const edita = m.llamadas.filter(l => l.cuerpo); assert.equal(edita.length, 1); assert.equal(edita[0].ruta, POST_FB); assert.deepEqual(Object.keys(edita[0].cuerpo), ['message']);
+  assert.match(edita[0].cuerpo.message, /^🔴 VENDIDO/); assert.match(edita[0].cuerpo.message, /Hilux[^]*Único dueño/); assert.doesNotMatch(edita[0].cuerpo.message, /41|\$|precio|33333333|AA111BB/i);
+  assert.equal(m.filas[0].estado, 'Publicado'); assert.equal(m.filas[1].estado, 'Desactualizado');
+  assert.equal((await estado()).salida.canales[0].omitido, true); assert.equal(m.llamadas.filter(l => l.cuerpo).length, 1);
+});
+test('redes: si se anula la venta, Facebook vuelve al texto normal', async () => {
+  const m = publicado({}, '🔴 VENDIDO\n🚗 Toyota'); await estado();
+  const t = m.llamadas.find(l => l.cuerpo).cuerpo.message; assert.doesNotMatch(t, /VENDIDO/); assert.match(t, /precio/i);
+});
+test('redes: el aviso de vendido no edita sin permiso, apagado, sin vender, ni posts de otra página; y si Meta falla queda pendiente', async () => {
+  const vehiculo = { estado: 'Vendido' };
+  let m = publicado({ vehiculo, miembro: false }); assert.equal((await estado()).codigo, 403); assert.equal(m.llamadas.length, 0);
+  m = publicado({ vehiculo, activo: false }); assert.equal((await estado()).codigo, 409); assert.equal(m.llamadas.length, 0);
+  m = publicado({ vehiculo: { estado: 'Reservado' } }); assert.equal((await estado()).salida.canales[0].omitido, true); assert.equal(m.llamadas.length, 0);
+  m = publicado({ vehiculo }); m.filas[0].remote_id = '999_55'; assert.equal((await estado()).salida.canales[0].ok, false); assert.equal(m.llamadas.length, 0);
+  m = publicado({ vehiculo, falla: r => r === POST_FB ? 'No existe' : null }); assert.equal((await estado()).salida.canales[0].ok, false);
+  assert.equal(m.filas[0].estado, 'Desactualizado'); assert.match(m.filas[0].error, /No existe/); assert.doesNotMatch(m.filas[0].texto, /VENDIDO/);
 });
