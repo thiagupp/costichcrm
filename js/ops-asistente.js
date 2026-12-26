@@ -16,7 +16,9 @@
     return voces.find(v => /es[-_]AR/i.test(v.lang)) || voces.find(v => /es[-_](US|MX|419)/i.test(v.lang)) || voces.find(v => /^es/i.test(v.lang)) || null;
   }
   if (TTS) { voz = elegirVoz(); speechSynthesis.onvoiceschanged = () => { voz = elegirVoz(); }; }
-  const hablarActivo = () => localStorage.getItem('costich_voz') !== '0';
+  const esIOS = () => /iP(hone|ad|od)/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+  // En iPhone, después de que la página emite sonido el dictado puede quedar sordo sin avisar (WebKit 317741 y 321436): ahí la voz viene apagada.
+  const hablarActivo = () => { const v = localStorage.getItem('costich_voz'); return v ? v !== '0' : !esIOS(); };
   let turno = 0;
   function decir(texto, alTerminar) {
     const mio = ++turno, fin = () => { if (alTerminar && mio === turno) { turno++; alTerminar(); } };
@@ -27,56 +29,81 @@
     speechSynthesis.speak(u);
   }
   // iOS solo habilita la voz si se inicia durante un toque del usuario.
-  function desbloquearVoz() { if (TTS) { try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } catch (e) {} } }
+  function desbloquearVoz() { if (TTS && hablarActivo()) { try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } catch (e) {} } }
 
   function boton(txt, cls, fn) { const b = h('button', { class: 'ops-btn ' + (cls || ''), type: 'button' }, txt); b.onclick = fn; return b; }
 
   const Asis = Ops.secciones.asistente = {};
-  let dialogoActual = null;
+  let dialogoActual = null, micRoto = false;
   Asis.abrir = function (opts = {}) {
     if (dialogoActual) dialogoActual.close();
     const d = h('dialog', { class: 'ops-sheet', 'aria-label': 'Hablar con Costich' });
     const cerrar = h('button', { class: 'ops-x', 'aria-label': 'Cerrar' }, '×'); cerrar.onclick = () => d.close();
     const caja = h('textarea', { placeholder: 'Ej.: Anotá un vehículo nuevo, Toyota Hilux 2020 gris, 80 mil kilómetros, precio 35 millones', 'aria-label': 'Comando para el asistente', enterkeyhint: 'send' });
     if (opts.clienteId) { const c = Ops.cliente(opts.clienteId); if (c) caja.value = 'Agregá una nota a ' + c.nombre + ': '; }
+    const AYUDA_TECLADO = 'Tocá el cuadro de texto, después el micrófono 🎤 del teclado, y hablá. Cuando hacés una pausa, te respondo.';
     const mic = h('button', { class: 'ops-mic', type: 'button', 'aria-label': 'Dictar' }, '🎙');
-    const estadoMic = h('div', { class: 'ops-hint', 'aria-live': 'polite' }, SR ? 'Tocá el micrófono y hablá. Cuando hacés una pausa, te respondo.' : 'El dictado directo no está disponible acá. Usá el micrófono del teclado (en iPhone: 🎤 del teclado) o escribí.');
+    const estadoMic = h('div', { class: 'ops-hint', 'aria-live': 'polite' }, SR && !micRoto ? 'Tocá el micrófono y hablá. Cuando hacés una pausa, te respondo.' : AYUDA_TECLADO);
+    const reintentar = boton('Reintentar con el micrófono', 'sm ghost', () => { teclado = micRoto = false; reintentar.hidden = true; mic.onclick(); }); reintentar.hidden = !(SR && micRoto); reintentar.style.margin = '0 auto';
     const salida = h('div', { class: 'ops-sheet-body', style: 'padding:0' });
-    const vozToggle = h('label', { class: 'ops-row ops-muted', style: 'font-size:13px;gap:6px' }, (() => { const c = h('input', { type: 'checkbox' }); c.checked = hablarActivo(); c.onchange = () => { localStorage.setItem('costich_voz', c.checked ? '1' : '0'); if (!c.checked && TTS) speechSynthesis.cancel(); }; return c; })(), 'Responder en voz alta');
+    const vozToggle = h('label', { class: 'ops-row ops-muted', style: 'font-size:13px;gap:6px' }, (() => { const c = h('input', { type: 'checkbox' }); c.checked = hablarActivo(); c.onchange = () => { localStorage.setItem('costich_voz', c.checked ? '1' : '0'); if (c.checked) desbloquearVoz(); else if (TTS) speechSynthesis.cancel(); }; return c; })(), 'Responder en voz alta');
     const enviar = boton('Enviar', 'primary', () => { desbloquearVoz(); procesar(); });
     const ejemplos = h('div', { class: 'ops-row' }, [['🚗 Vehículo nuevo', 'Anotá un vehículo nuevo'], ['✅ Venta', 'Registrá una venta'], ['💲 Cambiar precio', 'Cambiá el precio'], ['💸 Gasto', 'Anotá un gasto'], ['👤 Cliente', 'Anotá un cliente nuevo'], ['☀️ ¿Qué tengo hoy?', '¿Qué tengo hoy?'], ['📈 ¿Cómo vamos?', '¿Cómo vamos este mes?']].map(([t, pedido]) => boton(t, 'sm ghost', () => { desbloquearVoz(); procesar(pedido); })));
     d.append(h('div', { class: 'ops-sheet-head' }, h('h2', {}, '🎙 Hablar con Costich'), cerrar),
-      h('div', { class: 'ops-sheet-body' }, SR ? mic : null, estadoMic, caja, h('div', { class: 'ops-row' }, vozToggle, h('span', { class: 'grow' }), enviar), ejemplos, salida));
-    if (!SR) mic.remove();
+      h('div', { class: 'ops-sheet-body' }, mic, estadoMic, reintentar, caja, h('div', { class: 'ops-row' }, vozToggle, h('span', { class: 'grow' }), enviar), ejemplos, salida));
     document.body.append(d); d.onclose = () => { turno++; if (TTS) speechSynthesis.cancel(); soltarMic(); d.remove(); if (dialogoActual === d) dialogoActual = null; }; d.showModal(); dialogoActual = d;
     if (!SR) setTimeout(() => caja.focus(), 50);
     caja.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); desbloquearVoz(); procesar(); } });
 
     // ── dictado ──
-    let rec = null, escuchando = false, base = '', silencio = null, hablado = false;
+    let rec = null, escuchando = false, base = '', silencio = null, vigia = null, hablado = false, teclado = !SR || micRoto;
     // Lo que quedó sin confirmar: lo próximo que se diga lo completa, lo confirma o lo cancela.
     let abierto = null, ultimo = '';
     const contexto = () => ({ vehiculos: state.vehiculos, clientes: state.clientes, diasReserva: (Ops.datos.parametros.reservas && Ops.datos.parametros.reservas.dias_vigencia) || 7 });
-    caja.addEventListener('input', () => { clearTimeout(silencio); hablado = false; });
-    function soltarMic() { clearTimeout(silencio); const r = rec; rec = null; escuchando = false; mic.classList.remove('on'); if (r) { try { r.abort(); } catch (e) {} } }
-    const seguirEscuchando = () => { if (hablado && abierto && SR && d.open && !rec) escuchar(true); };
+    // Con el dictado del teclado entran palabras enteras: se envía solo tras una pausa. Tecleando letra por letra, con Enviar.
+    let largo = 0;
+    caja.addEventListener('input', e => {
+      clearTimeout(silencio); hablado = false;
+      const entro = caja.value.length - largo; largo = caja.value.length;
+      if (teclado && (entro > 1 || e.inputType === 'insertDictationResult') && !/Paste|Replacement|delete/.test(e.inputType || '')) silencio = setTimeout(() => { if (d.open && caja.value.trim()) procesar(); }, 2500);
+    });
+    function soltarMic() { clearTimeout(silencio); clearTimeout(vigia); const r = rec; rec = null; escuchando = false; mic.classList.remove('on'); if (r) { try { r.abort(); } catch (e) {} } }
+    const seguirEscuchando = () => { if (hablado && abierto && !teclado && d.open && !rec) setTimeout(() => { if (hablado && abierto && d.open && !rec) escuchar(true); }, esIOS() ? 400 : 0); };
     function parar() { if (rec && escuchando) { try { rec.stop(); } catch (e) {} } }
+    /** El micrófono de la página no anda en este teléfono: se sigue con el dictado del teclado, que funciona siempre. */
+    function pasarATeclado(motivo) {
+      soltarMic(); teclado = micRoto = true; reintentar.hidden = !SR;
+      estadoMic.textContent = motivo + ' ' + AYUDA_TECLADO; caja.focus();
+    }
     mic.onclick = () => {
       if (escuchando) { parar(); return; }
       turno++; if (TTS) speechSynthesis.cancel();
-      desbloquearVoz(); escuchar(false);
+      if (teclado) { estadoMic.textContent = AYUDA_TECLADO; caja.focus(); return; }
+      soltarMic(); escuchar(false);
     };
-    function escuchar(solo) {
-      const yo = rec = new SR(), mia = f => e => { if (rec === yo) f(e); }; rec.lang = 'es-AR'; rec.interimResults = true; rec.continuous = true; rec.maxAlternatives = 1;
+    // Nunca se emite sonido justo antes de escuchar. `intento` 1 = segundo arranque después de quedar sordo.
+    function escuchar(solo, intento = 0) {
+      const yo = rec = new SR(), mia = f => e => { if (rec === yo) f(e); };
+      rec.lang = 'es-AR'; rec.interimResults = true; rec.continuous = !esIOS(); rec.maxAlternatives = 1;
       base = caja.value.trim() ? caja.value.trim() + ' ' : '';
-      rec.onstart = mia(() => { escuchando = true; mic.classList.add('on'); estadoMic.textContent = 'Te escucho…'; });
-      rec.onresult = mia(e => { let txt = ''; for (const r of e.results) txt += r[0].transcript; caja.value = base + txt.trim(); hablado = true; clearTimeout(silencio); silencio = setTimeout(() => { if (d.open && caja.value.trim()) procesar(); }, 1800); });
-      rec.onerror = mia(e => { estadoMic.textContent = solo ? 'Tocá el micrófono para seguir.' : e.error === 'not-allowed' ? 'Sin permiso de micrófono. Habilitalo en Ajustes › Safari › Micrófono, o escribí.' : e.error === 'no-speech' ? 'No te escuché. Probá de nuevo.' : 'El dictado falló (' + e.error + '). Podés escribir el comando.'; });
-      rec.onend = mia(() => { rec = null; escuchando = false; mic.classList.remove('on'); if (hablado && caja.value.trim()) return procesar(); if (!/Sin permiso|falló|No te escuché/.test(estadoMic.textContent)) estadoMic.textContent = 'Tocá el micrófono y hablá.'; });
-      try { rec.start(); } catch (e) { rec = null; estadoMic.textContent = solo ? 'Tocá el micrófono para seguir.' : 'No se pudo iniciar el dictado: ' + e.message; }
+      const vigilar = (ms, motivo) => { clearTimeout(vigia); vigia = setTimeout(mia(() => {
+        soltarMic();
+        if (!intento) { estadoMic.textContent = 'No te escuché. Hablá de nuevo…'; setTimeout(() => { if (d.open && !rec && !teclado) escuchar(solo, 1); }, 500); } else pasarATeclado(motivo);
+      }), ms); };
+      vigilar(4000, 'El micrófono no arrancó.');
+      rec.onstart = mia(() => { escuchando = true; mic.classList.add('on'); estadoMic.textContent = 'Te escucho…'; vigilar(8000, 'El micrófono no me está pasando tu voz.'); });
+      rec.onresult = mia(e => { clearTimeout(vigia); let txt = ''; for (const r of e.results) txt += r[0].transcript; if (!txt.trim()) return; caja.value = base + txt.trim(); largo = caja.value.length; hablado = true; clearTimeout(silencio); silencio = setTimeout(() => { if (d.open && caja.value.trim()) procesar(); }, 1800); });
+      rec.onerror = mia(e => {
+        clearTimeout(vigia);
+        if (e.error === 'no-speech' || e.error === 'aborted') { estadoMic.textContent = 'No te escuché. Tocá el micrófono y probá de nuevo.'; return; }
+        if (solo && e.error === 'not-allowed') { estadoMic.textContent = 'Tocá el micrófono para seguir.'; return; }
+        pasarATeclado(e.error === 'not-allowed' ? 'El teléfono no dio permiso para el micrófono.' : 'El dictado no está disponible en este teléfono (' + e.error + ').');
+      });
+      rec.onend = mia(() => { clearTimeout(vigia); const mudo = escuchando; rec = null; escuchando = false; mic.classList.remove('on'); if (hablado && caja.value.trim()) return procesar(); if (mudo && estadoMic.textContent === 'Te escucho…') estadoMic.textContent = 'No te escuché. Tocá el micrófono y probá de nuevo.'; });
+      try { rec.start(); } catch (e) { pasarATeclado('No se pudo iniciar el micrófono.'); }
     }
     if (opts.texto) caja.value = opts.texto;
-    if (opts.dictar && SR) setTimeout(() => mic.onclick(), 150);
+    if (opts.dictar) setTimeout(() => mic.onclick(), 150);
 
     // ── interpretación y respuesta ──
     function responder(texto, extra) {
@@ -89,7 +116,7 @@
       soltarMic();
       const texto = typeof directo === 'string' ? directo : caja.value.trim();
       if (!texto) { estadoMic.textContent = 'Escribí o dictá un comando.'; return; }
-      caja.value = ''; ultimo = texto; estadoMic.textContent = 'Entendí: «' + texto + '»';
+      caja.value = ''; largo = 0; ultimo = texto; estadoMic.textContent = 'Entendí: «' + texto + '»';
       try {
         if (abierto) {
           if (V.esCancelar(texto)) { abierto = null; return responder('Listo, no guardé nada.'); }
