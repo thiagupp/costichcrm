@@ -386,7 +386,7 @@
       if (a.cliente && !a.cliente.nombre && !a.cliente.telefono) r.aclaraciones.push({ campo: 'cliente', pregunta: '¿Cómo se llama el cliente?' });
       if (!a.cliente && (a.busqueda || a.permuta || a.tareas)) r.aclaraciones.push({ campo: 'cliente', pregunta: '¿Para qué cliente es?' });
       if (a.busqueda && !a.busqueda.modelo && !a.busqueda.marca && !a.busqueda.carroceria) r.aclaraciones.push({ campo: 'busqueda', pregunta: '¿Qué vehículo busca?' });
-      if (a.cliente && !a.cliente.telefono) r.sugerencias = ['Falta el teléfono: podés dictarlo o cargarlo en la ficha.'];
+      if (a.cliente && !a.cliente.telefono) r.sugerencias = ['Falta el teléfono: podés cargarlo en la ficha.'];
       r.resumen = resumirAcciones(a);
     }
     return r;
