@@ -6,7 +6,7 @@ CRM de Costich Automotores (Puerto San Julián, Santa Cruz). HTML estático + Su
 
 | Módulo | Dónde | Qué hace |
 |---|---|---|
-| Hablar con Costich | botón 🎙 (abajo a la derecha) y "🎙 Hablar" | Dictado o texto → plan para revisar → guarda cliente, búsqueda, permuta, nota y agenda en una sola operación (`asistente_ejecutar`). Responde consultas de stock, agenda, seguimientos y resultados (solo dueño). |
+| Hablar con Costich | botón 🎙 (abajo a la derecha) y "🎙 Hablar" | Dictado o texto → plan para revisar → guarda cliente, búsqueda, permuta, nota y agenda en una sola operación (`asistente_ejecutar`). También carga vehículos, cambia precios y datos, reserva, registra ventas y gastos (`js/costich-voz.js`): pregunta en voz alta lo que falta, sigue escuchando y guarda recién con «confirmar». Responde consultas de stock, agenda, seguimientos y resultados (solo dueño). |
 | Hoy en Costich | menú OPERACIÓN | A quién contactar, consultas sin atender, alertas, visitas y entregas, unidades demoradas, cobros y publicaciones para revisar. |
 | Alertas | menú OPERACIÓN | Alertas explicadas con Abrir, Preparar mensaje, Mañana y Resolver. Se generan sin duplicados (`clave_unica`). |
 | Oportunidades | menú OPERACIÓN | Enlace + texto del aviso o lista CSV → duplicados, bajas de precio, costo puesto en San Julián, escenarios, precio máximo, comparables y clientes que la buscan. Cada dato lleva su etiqueta: publicado, confirmado, estimado o configurado. |
