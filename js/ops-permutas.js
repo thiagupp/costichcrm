@@ -192,7 +192,7 @@
             h('td', {}, h('div', { class: 'ops-row' }, btn(p.valor_tasado ? 'Abrir' : 'Tasar', 'sm', () => tasar(p)),
               p.estado === 'Tasada' ? btn('Aceptada', 'sm ghost', cambiarEstado(p, 'Aceptada')) : null,
               p.estado === 'Tasada' ? btn('Rechazada', 'sm ghost', cambiarEstado(p, 'Rechazada')) : null,
-              p.estado === 'Aceptada' ? btn('Recibida', 'sm ghost', cambiarEstado(p, 'Recibida')) : null))))))) : h('div', { class: 'ops-empty' }, 'Todavía no hay permutas. Las que cargue el asistente o lleguen por la web aparecen acá para tasar.'))));
+              p.estado === 'Aceptada' ? btn('Recibida', 'sm ghost', cambiarEstado(p, 'Recibida')) : null))))))) : h('div', { class: 'ops-empty' }, 'Todavía no hay permutas. Las que cargues o lleguen por la web aparecen acá para tasar.'))));
     },
   };
 })();

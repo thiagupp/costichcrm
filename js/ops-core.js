@@ -274,10 +274,9 @@
       const tareas = state.tareas.filter(t => t.cliente === id).sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
       const ventas = state.ventas.filter(v => v.cliente === id);
       const editar = h('button', { class: 'ops-btn' }, '✎ Editar datos'); editar.onclick = () => { d.close(); Ops.editarCliente(id); };
-      const hablar = h('button', { class: 'ops-btn' }, '🎙 Dictar sobre este cliente'); hablar.onclick = () => { d.close(); Ops.secciones.asistente && Ops.secciones.asistente.abrir({ clienteId: id }); };
       const conv = h('button', { class: 'ops-btn' }, '💬 Conversación'); conv.onclick = () => { d.close(); Ops.irA('ops:bandeja'); Ops.secciones.bandeja.seleccionar(id); };
       d.append(h('div', { class: 'ops-sheet-head' }, h('h2', {}, c.nombre), cerrar), h('div', { class: 'ops-sheet-body' },
-        h('div', { class: 'ops-row' }, editar, hablar, conv),
+        h('div', { class: 'ops-row' }, editar, conv),
         h('div', { class: 'ops-card' }, h('h3', {}, 'Datos'), h('ul', { class: 'ops-list' },
           h('li', {}, '📞 ' + (Ops.tel(c) || 'sin teléfono') + (c.no_contactar ? ' · 🚫 pidió no ser contactado' : '')),
           h('li', {}, '📍 ' + (c.localidad || 'localidad s/d')),
