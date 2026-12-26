@@ -117,14 +117,6 @@ test('alertas operativas con clave única', () => {
   assert.equal(new Set(a.map(x => x.clave_unica)).size, 4);
 });
 
-test('palabra clave Erick', () => {
-  const d = L.detectarPalabraClave;
-  for (const t of ['Erick', 'erick', 'Eric', 'Erik', 'Hey Erick', 'oye Erik,', 'Érick.', 'Herick']) assert.equal(d(t).activado, true, t);
-  assert.deepEqual(d('Erick, ¿qué tengo hoy?'), { activado: true, resto: '¿qué tengo hoy?' });
-  assert.equal(d('Hey Erick anotá a Martín Pérez').resto, 'anotá a Martín Pérez');
-  for (const t of ['anotá a Eric González', 'Erika', 'América', 'qué tengo hoy', 'Ericsson', '']) assert.equal(d(t).activado, false, t);
-});
-
 test('avisos de administración: consignaciones, trámites, transferencias y comisiones', () => {
   const vehiculos = [{ id: 'v1', marca: 'Ford', modelo: 'Ranger', estado: 'Disponible' }, { id: 'v2', marca: 'Fiat', modelo: 'Cronos', estado: 'Vendido' }, { id: 'v3', marca: 'VW', modelo: 'Amarok', estado: 'Disponible' }];
   const a = L.alertasAdministracion({ ahora: AHORA, vehiculos,

@@ -954,16 +954,7 @@
     return base;
   }
 
-  // Palabra clave para activar el asistente por voz ("Erick", con o sin "hey"/"oye" adelante).
-  // Solo cuenta al principio de la frase, para que "anotá a Eric González" no lo active.
-  const PALABRA_CLAVE = /^\s*(?:(?:hey|ey|ei|oye|hola|che)[\s,]+)?h?[eé]r+[iy](?:ck|kh?|ch|c|q)(?![a-záéíóúñ])[\s,.:;!?-]*/i;
-  function detectarPalabraClave(texto) {
-    const m = String(texto || '').match(PALABRA_CLAVE);
-    if (!m) return { activado: false, resto: String(texto || '').trim() };
-    return { activado: true, resto: String(texto).slice(m[0].length).trim() };
-  }
-
   return { TZ, norm, cap, partesAR, hoyAR, sumarDias, fechaLarga, parsearFecha, parsearHora, parsearMonto, detectarVehiculo, describirVehiculo, normalizarTelefono,
     detectarLocalidad, distanciaKm, LOCALIDADES, interpretar, resumirAcciones, fmtMonto, buscarClientes, normalizarUrl, origenDeUrl, parsearAviso, posibleDuplicado,
-    bajaDePrecio, calcularCompra, coincidencias, alertasOperativas, alertasAdministracion, alertasPosventa, alertasBusquedas, estadisticasWeb, planesValidos, simularCuotas, rankingVendedores, medioDesdeEnlace, numeroALetras, tasarPermuta, extraerPrecios, slugVehiculo, textoPublicacion, avisoVendidoPendiente, extraerNombre, detectarPalabraClave };
+    bajaDePrecio, calcularCompra, coincidencias, alertasOperativas, alertasAdministracion, alertasPosventa, alertasBusquedas, estadisticasWeb, planesValidos, simularCuotas, rankingVendedores, medioDesdeEnlace, numeroALetras, tasarPermuta, extraerPrecios, slugVehiculo, textoPublicacion, avisoVendidoPendiente, extraerNombre };
 });
