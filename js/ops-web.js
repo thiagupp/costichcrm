@@ -84,6 +84,8 @@
     else await Ops.q(db.from('publicaciones').insert(fila).select('id').maybeSingle());
   }
 
+  Sec.marcarWeb = marcarWeb;
+
   Sec.abrir = id => {
     const v = Ops.vehiculo(id); if (!v) return;
     if (section !== 'ops:publicacion') Ops.irA('ops:publicacion');
@@ -127,7 +129,7 @@
     const reservar = btn(v.estado === 'Reservado' ? 'Liberar reserva' : 'Reservar', '', async () => {
       if (!(Ops.esAdmin() || v.responsable_id === Ops.usuario().id)) return Ops.toast('Solo el responsable de la unidad o un administrador puede reservar.', 'error');
       try {
-        if (v.estado === 'Reservado') { if (!confirm('¿Liberar la reserva?')) return; await actualizar(v, { estado: 'Disponible', reserva_vence: null, etapa: v.publicar_web ? 'Publicado' : v.etapa }, 'Reserva liberada'); }
+        if (v.estado === 'Reservado') { if (!confirm('¿Liberar la reserva?')) return; await actualizar(v, { estado: 'Disponible', reserva_vence: null, etapa: v.publicar_web ? 'Publicado' : v.etapa === 'Reservado' ? 'Ingreso' : v.etapa }, 'Reserva liberada'); }
         else {
           const dias = (Ops.datos.parametros.reservas && Ops.datos.parametros.reservas.dias_vigencia) || 7;
           const vence = prompt('¿Hasta qué fecha vale la reserva? (AAAA-MM-DD)', L.sumarDias(L.hoyAR(), dias));
