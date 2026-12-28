@@ -662,6 +662,7 @@ render();
 .auth-card{width:min(420px,100%);background:#151f2d;border:1px solid #2c4059;border-radius:18px;padding:28px}
 .auth-card h2{margin:0 0 12px}.auth-card p{line-height:1.5}
 .auth-card form{display:grid;gap:14px}.auth-card input{width:100%}
+.auth-clientes{display:block;margin-top:16px;padding:13px;border:1px solid #d73541;border-radius:12px;text-align:center;color:#fff;font-weight:600;text-decoration:none}.auth-clientes:hover,.auth-clientes:focus-visible{background:#d7354126}
 #authError{color:#ff9b9b;min-height:20px;font-size:13px}
 #connectionState{font-size:12px;color:#ffca7a;margin-top:14px;max-width:350px}
 #signOut{margin-top:12px;width:100%}
@@ -669,7 +670,8 @@ render();
 </style>
 <div id="authOverlay"><div class="auth-card"><img class="auth-brand" src="assets/costich-logo-original.webp" alt="Costich Automotores"><h2>Acceso a CostichCRM</h2><p>Acceso exclusivo al equipo de Costich Automotores.</p>
 <form id="authForm"><label>Email<input id="authEmail" type="email" autocomplete="username" required></label><label>Contraseña<input id="authPassword" type="password" autocomplete="current-password" required></label><button class="btn" type="submit">Iniciar sesión</button><span id="authError" role="alert"></span></form>
-<p style="font-size:12px">Las cuentas son creadas por el administrador. No hay registro público.</p></div></div>
+<p style="font-size:12px">Las cuentas son creadas por el administrador. No hay registro público.</p>
+<a class="auth-clientes" href="/web/">¿Sos cliente? Ver vehículos</a></div></div>
 <script>
 const db=window.supabase.createClient("https://lvfcgfumjohlrqwcyuxp.supabase.co","sb_publishable_IpaCrf4TsETUdlPeHDMGAg_1RJvSSpj",{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
 const authOverlay=document.getElementById('authOverlay');

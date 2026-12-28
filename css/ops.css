@@ -62,3 +62,8 @@ dialog.ops-sheet::backdrop{background:#000a;backdrop-filter:blur(2px)}
 .ops-banner{border:1px solid #6b4b12;background:#2a2010;color:#ffd894;border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.45}
 .ops-demo-cred{margin-top:12px;border:1px dashed #c98a12;border-radius:12px;padding:10px;font-size:12.5px;color:#ffd894;line-height:1.5}
 nav#nav .nav-ops .ops-badge{float:right}
+
+/* Web y publicaciones: unidades publicadas con pocas fotos */
+.ops-state.amarillo{white-space:nowrap;background:#ffd21f;border-color:#ffd21f;color:#1a1500;font-weight:700}
+.ops-table tr.ops-pocas-fotos td{background:#ffd21f1f}
+.ops-table tr.ops-pocas-fotos td:first-child{box-shadow:inset 3px 0 0 #ffd21f}

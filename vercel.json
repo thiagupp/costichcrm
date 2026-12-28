@@ -1,4 +1,5 @@
 {
+  "rewrites": [{ "source": "/sitemap.xml", "destination": "/api/sitemap" }],
   "functions": {
     "api/ficha.js": { "includeFiles": "web/index.html", "maxDuration": 10 },
     "api/redes.js": { "maxDuration": 60 }

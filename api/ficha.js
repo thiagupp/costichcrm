@@ -6,6 +6,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
+const L = require('../js/costich-logic.js');
 
 const SUPABASE_URL = 'https://lvfcgfumjohlrqwcyuxp.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_IpaCrf4TsETUdlPeHDMGAg_1RJvSSpj'; // clave pública (la misma que usa la web)
@@ -18,9 +19,6 @@ function leerPlantilla() {
 }
 
 const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-const cap = s => s.toLowerCase().replace(/(^|[\s-])(\p{L})/gu, (m, a, b) => a + b.toUpperCase());
-const SIGLAS = ['BMW', 'VW', 'DS', 'BYD', 'JAC', 'GWM', 'MG', 'RAM', 'JMC', 'DFSK', 'BAIC', 'KTM', 'GMC'];
-const nombre = x => (SIGLAS.includes(x.toUpperCase()) ? x.toUpperCase() : x.length <= 4 && /\d/.test(x) ? x.toUpperCase() : cap(x));
 const miles = n => Math.round(Number(n)).toLocaleString('es-AR');
 
 function precio(v) {
@@ -30,8 +28,8 @@ function precio(v) {
 }
 
 function datos(v, origen) {
-  const modelo = [v.marca, v.modelo].filter(Boolean).map(nombre).join(' ');
-  const titulo = [modelo, v.version, v.anio].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+  const modelo = [v.marca, v.modelo].filter(Boolean).map(L.nombreVehiculo).join(' ');
+  const titulo = [modelo, L.versionVehiculo(v.version), v.anio].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
   const partes = [v.anio, v.kilometraje != null ? miles(v.kilometraje) + ' km' : null, v.combustible, v.transmision].filter(Boolean);
   const estado = v.estado === 'Reservado' ? 'Reservado. ' : v.estado === 'Vendido' ? 'Vendido. ' : '';
   let foto = Array.isArray(v.fotos) && v.fotos[0] ? String(v.fotos[0]) : '/web/img/compartir.jpg';

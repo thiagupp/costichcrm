@@ -42,13 +42,16 @@
     pin: '<path d="M20 10c0 5-5.5 10.2-7.4 11.8a1 1 0 0 1-1.2 0C9.5 20.2 4 15 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/>', reloj: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
     chat: '<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>', ig: '<rect x="2" y="2" width="20" height="20" rx="5"/><path d="M16 11.4A4 4 0 1 1 12.6 8 4 4 0 0 1 16 11.4zM17.5 6.5h.01"/>',
     fb: '<path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"/>', tt: '<path d="M9 12a4 4 0 1 0 4 4V2a5 5 0 0 0 5 5"/>',
+    filtros: '<path d="M4 6h16M7 12h10M10 18h4"/>', tel: '<path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2Z"/>',
     lupa: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>', compartir: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/>',
   };
+  // replaceChildren escribe "null" si recibe un valor vacío: siempre se filtran antes.
+  const pintar = (...hijos) => main.replaceChildren(...hijos.filter(Boolean));
   const ico = n => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('fill', 'none'); s.setAttribute('stroke', 'currentColor'); s.setAttribute('stroke-width', '2'); s.setAttribute('stroke-linecap', 'round'); s.setAttribute('stroke-linejoin', 'round'); s.setAttribute('aria-hidden', 'true'); s.innerHTML = P[n] || ''; return s; };
   const cap = s => String(s || '').toLowerCase().replace(/(^|[\s-])(\p{L})/gu, (m, a, b) => a + b.toUpperCase());
-  const SIGLAS = ['BMW', 'VW', 'DS', 'BYD', 'JAC', 'GWM', 'MG', 'RAM', 'JMC', 'DFSK', 'BAIC', 'KTM', 'GMC'];
-  const marcaModelo = v => [v.marca, v.modelo].filter(Boolean).map(x => SIGLAS.includes(x.toUpperCase()) ? x.toUpperCase() : x.length <= 4 && /\d/.test(x) ? x.toUpperCase() : cap(x)).join(' ');
-  const titulo = v => [marcaModelo(v), v.version].filter(Boolean).join(' ');
+  const TELEFONO = '297 508-8614', TEL_URL = 'tel:+5492975088614';
+  const marcaModelo = v => [v.marca, v.modelo].filter(Boolean).map(L.nombreVehiculo).join(' ');
+  const titulo = v => [marcaModelo(v), L.versionVehiculo(v.version)].filter(Boolean).join(' ');
   const pesos = n => '$ ' + Math.round(n).toLocaleString('es-AR');
   const precio = v => v.precio ? (v.moneda === 'USD' ? 'US$ ' + Math.round(v.precio).toLocaleString('es-AR') : pesos(v.precio)) : (v.estado === 'Vendido' ? 'Vendido' : 'Consultar');
   const km = v => v.kilometraje != null ? Number(v.kilometraje).toLocaleString('es-AR') + ' km' : '';
@@ -137,11 +140,11 @@
     if (v.fotos[0]) ft.style.backgroundImage = 'url("' + v.fotos[0].replace(/"/g, '%22') + '")';
     if (v.estado !== 'Disponible') ft.append(e('span', { class: 'estado' }, v.estado.toUpperCase()));
     return e('a', { class: 'auto rev', href: urlUnidad(v) }, ft,
-      e('div', { class: 'cuerpo' }, e('h4', {}, marcaModelo(v)), e('div', { class: 'version' }, v.version || ''), e('div', { class: 'precio' }, precio(v)),
+      e('div', { class: 'cuerpo' }, e('h4', {}, marcaModelo(v)), e('div', { class: 'version' }, L.versionVehiculo(v.version)), e('div', { class: 'precio' }, precio(v)),
         e('div', { class: 'pie' }, v.anio ? e('span', {}, ico('cal'), v.anio) : null, km(v) ? e('span', {}, ico('km'), km(v)) : null, e('b', {}, 'Ver ficha', ico('flecha')))));
   }
-  function bannerFinanciacion() {
-    return e('div', { class: 'banner rev' }, e('div', {}, e('span', { class: 'eyebrow', style: 'display:flex;gap:8px;align-items:center' }, ico('billete'), 'Financiación a tu medida'), e('h3', {}, 'Tu anticipo puede ser el comienzo.'),
+  function bannerFinanciacion(clase) {
+    return e('div', { class: 'banner rev ' + clase }, e('div', {}, e('span', { class: 'eyebrow', style: 'display:flex;gap:8px;align-items:center' }, ico('billete'), 'Financiación a tu medida'), e('h3', {}, 'Tu anticipo puede ser el comienzo.'),
       e('p', {}, config.financiacion || 'Amplias facilidades de pago y planes a medida.'), e('p', { class: 'nota' }, 'Condiciones y aprobación a confirmar con la agencia.')),
       btnFlecha('Consultar financiación', BASE + '?p=financiacion'));
   }
@@ -212,6 +215,30 @@
     const grid = e('div', { class: 'grid', 'aria-live': 'polite' });
     const panelBusqueda = e('div', { class: 'panel', hidden: true, style: 'margin-bottom:24px' }, e('h3', { style: 'font-size:20px;margin-bottom:6px' }, '¿No encontrás lo que buscás?'), e('p', { class: 'aviso', style: 'margin-bottom:14px;font-size:14.5px' }, 'Contanos qué vehículo querés y te avisamos apenas entre uno.'), formulario('busqueda', null));
     const btnBuscar = e('button', { class: 'btn oscuro', type: 'button', 'aria-expanded': 'false', onclick: () => { panelBusqueda.hidden = !panelBusqueda.hidden; btnBuscar.setAttribute('aria-expanded', String(!panelBusqueda.hidden)); if (!panelBusqueda.hidden) { const b = panelBusqueda.querySelector('[name=busca]'), a = panelBusqueda.querySelector('[name=anio_min]'), tr = panelBusqueda.querySelector('[name=transmision]'); if (b && !b.value && fMarca.value) b.value = fMarca.value; if (a && !a.value && fAnio.value) a.value = fAnio.value; if (tr && !tr.value && fTrans.value) tr.value = fTrans.value === 'manual' ? 'Manual' : /autom/.test(fTrans.value) ? 'Automática' : ''; (b || panelBusqueda.querySelector('input')).focus(); } } }, ico('lupa'), 'Avisame si entra uno así');
+    // En computadora los filtros van a la vista; en el celular, en un panel que sube desde abajo.
+    const selectores = [fMarca, fPrecio, fAnio, fComb, fTrans, fCond, fOrden];
+    const cantidad = e('span', { class: 'cantidad', role: 'status' });
+    const abrirFiltros = e('button', { class: 'btn oscuro', type: 'button', 'aria-expanded': 'false', 'aria-controls': 'filtros' }, ico('filtros'), 'Filtrar y ordenar');
+    const barra = e('div', { class: 'barra-filtros solo-celular' }, abrirFiltros, cantidad);
+    const verLista = e('button', { class: 'btn', type: 'button' }, 'Ver unidades');
+    const limpiar = e('button', { class: 'btn oscuro', type: 'button', onclick: () => { selectores.forEach(c => { c.selectedIndex = 0; }); dibujar(); } }, 'Limpiar');
+    const cerrarX = e('button', { class: 'cerrar-hoja', type: 'button', 'aria-label': 'Cerrar filtros' }, '×');
+    const hoja = e('div', { class: 'hoja', 'aria-label': 'Filtrar y ordenar' }, e('div', { class: 'hoja-cab solo-celular' }, e('h3', {}, 'Filtrar y ordenar'), cerrarX),
+      e('div', { class: 'filtros' }, selectores.slice(0, -1), e('span', { class: 'rotulo solo-celular' }, 'Ordenar por'), fOrden), e('div', { class: 'hoja-pie solo-celular' }, limpiar, verLista));
+    const panelFiltros = e('div', { class: 'panel-filtros', id: 'filtros' }, hoja);
+    const alternarFiltros = abierto => {
+      panelFiltros.classList.toggle('abierto', abierto); document.body.classList.toggle('hoja-abierta', abierto); abrirFiltros.setAttribute('aria-expanded', String(abierto));
+      if (abierto) { hoja.setAttribute('role', 'dialog'); hoja.setAttribute('aria-modal', 'true'); cerrarX.focus(); } else { hoja.removeAttribute('role'); hoja.removeAttribute('aria-modal'); abrirFiltros.focus({ preventScroll: true }); }
+    };
+    abrirFiltros.onclick = () => alternarFiltros(true); cerrarX.onclick = () => alternarFiltros(false);
+    verLista.onclick = () => { alternarFiltros(false); barra.scrollIntoView({ block: 'start' }); };
+    panelFiltros.onclick = ev => { if (ev.target === panelFiltros) alternarFiltros(false); };
+    panelFiltros.onkeydown = ev => {
+      if (!panelFiltros.classList.contains('abierto')) return;
+      if (ev.key === 'Escape') alternarFiltros(false);
+      else if (ev.key === 'Tab' && ev.shiftKey && document.activeElement === cerrarX) { ev.preventDefault(); verLista.focus(); }
+      else if (ev.key === 'Tab' && !ev.shiftKey && document.activeElement === verLista) { ev.preventDefault(); cerrarX.focus(); }
+    };
     const dibujar = () => {
       const [pmin, pmax] = fPrecio.value ? fPrecio.value.split('-').map(Number) : [0, 0];
       let lista = disp.filter(v => (!fMarca.value || marcaModelo({ marca: v.marca }) === fMarca.value) && (!fAnio.value || v.anio === +fAnio.value)
@@ -219,24 +246,29 @@
         && (!fPrecio.value || (v.precio && v.precio >= pmin && (!pmax || v.precio <= pmax))));
       const o = fOrden.value;
       if (o === 'menor') lista.sort((a, b) => (a.precio || 9e15) - (b.precio || 9e15)); else if (o === 'mayor') lista.sort((a, b) => (b.precio || 0) - (a.precio || 0)); else if (o === 'anio') lista.sort((a, b) => (b.anio || 0) - (a.anio || 0));
-      grid.replaceChildren(...(lista.length ? lista.map(tarjeta) : [e('p', { class: 'vacio' }, disp.length ? 'No hay unidades con esos filtros. Tocá «Avisame si entra uno así» y te escribimos cuando entre.' : 'Estamos actualizando el stock. Escribinos y te contamos qué hay disponible.')]));
+      const cartas = (lista.length ? lista.map(tarjeta) : [e('p', { class: 'vacio' }, disp.length ? 'No hay unidades con esos filtros. Tocá «Avisame si entra uno así» y te escribimos cuando entre.' : 'Estamos actualizando el stock. Escribinos y te contamos qué hay disponible.')]);
+      cartas.splice(3, 0, bannerFinanciacion('solo-celular')); // en el celular va después de la tercera unidad
+      grid.replaceChildren(...cartas);
+      const activos = selectores.filter(c => c !== fOrden && c.value).length, n = lista.length + (lista.length === 1 ? ' unidad' : ' unidades');
+      cantidad.textContent = n; verLista.textContent = lista.length ? 'Ver ' + n : 'Sin resultados';
+      abrirFiltros.lastChild.textContent = 'Filtrar y ordenar' + (activos ? ' (' + activos + ')' : '');
       revelar();
     };
-    [fMarca, fPrecio, fAnio, fComb, fTrans, fCond, fOrden].forEach(c => c.addEventListener('change', dibujar));
+    selectores.forEach(c => c.addEventListener('change', dibujar));
 
     const t4 = testimonios.slice(0, 4);
-    main.replaceChildren(
+    pintar(
       e('section', { class: 'hero', id: 'inicio' },
         e('div', { class: 'logo-circ' }, e('img', { src: '/assets/costich-logo-original.webp', alt: 'Costich Automotores', width: 300, height: 150 })),
         e('span', { class: 'chip' }, 'Agencia automotor'),
         e('h1', {}, 'Costich ', e('span', { class: 'rojo' }, 'Automotores')),
         e('p', {}, 'Compra y venta de vehículos usados y 0km. Una experiencia profesional, transparente y a la altura de lo que merecés.'),
         e('div', { class: 'ctas' }, btnFlecha('Ver vehículos', '#vehiculos'), e('a', { class: 'btn oscuro', href: '#contacto' }, 'Contactanos'), e('a', { class: 'btn link', href: BASE + '?p=financiacion' }, 'Financiación ', ico('billete')))),
-      e('section', { class: 'grid4' }, servicios.map(([i, t, d]) => e('div', { class: 'servicio rev' }, e('div', { class: 'icono' }, ico(i)), e('h3', {}, t), e('p', {}, d)))),
+      e('section', { class: 'grid4 servicios' }, servicios.map(([i, t, d]) => e('div', { class: 'servicio rev' }, e('div', { class: 'icono' }, ico(i)), e('h3', {}, t), e('p', {}, d)))),
       e('section', { class: 'seccion', id: 'vehiculos' }, cabecera('Stock actual', 'Vehículos', 'disponibles', 'Algunas de nuestras unidades seleccionadas, listas para entregar.'),
-        bannerFinanciacion(),
+        bannerFinanciacion('solo-escritorio'),
         e('div', { class: 'buscador' }, e('h3', {}, ico('brillo'), 'Tu próximo vehículo'), btnBuscar), panelBusqueda,
-        e('div', { class: 'filtros' }, fMarca, fPrecio, fAnio, fComb, fTrans, fCond, fOrden), grid),
+        barra, panelFiltros, grid),
       t4.length ? e('section', { class: 'seccion', id: 'entregas' }, e('div', { class: 'ver-todos' }, cabecera('Testimonios', 'Clientes que', 'confiaron en nosotros'), btnFlecha('Ver todos', BASE + '?p=testimonios', 'btn oscuro sm')), e('div', { class: 'testis' }, t4.map(testimonioCard))) : null,
       e('section', { class: 'seccion', id: 'por-que' }, cabecera('Confianza', '¿Por qué elegir', 'Costich Automotores?'), e('div', { class: 'grid3' }, razones.map(([i, t, d]) => e('div', { class: 'razon rev' }, e('div', { class: 'icono' }, ico(i)), e('h3', {}, t), e('p', {}, d))))),
       e('section', { class: 'seccion', id: 'ubicacion' }, cabecera('Dónde estamos', 'Nuestra', 'ubicación', 'Visitanos en Puerto San Julián. Te esperamos para asesorarte personalmente.'), mapa(),
@@ -248,6 +280,8 @@
         e('div', { class: 'grid2' },
           e('div', { class: 'panel rev', style: 'display:grid;gap:18px;align-content:start' },
             e('div', { class: 'redes' }),
+            e('div', { class: 'dato' }, e('div', { class: 'icono' }, ico('tel')), e('div', {}, e('p', {}, e('a', { href: TEL_URL, class: 'tel' }, TELEFONO)), e('p', { class: 'sub' }, 'Teléfono y WhatsApp'))),
+            e('a', { class: 'btn solo-celular', href: TEL_URL }, ico('tel'), 'Llamar'),
             e('div', { class: 'dato' }, e('div', { class: 'icono' }, ico('pin')), e('div', {}, e('p', {}, config.direccion || ''), e('p', { class: 'sub' }, config.localidad || ''))),
             e('div', { class: 'dato' }, e('div', { class: 'icono' }, ico('reloj')), e('div', {}, e('p', {}, config.horario || '')))),
           e('div', { class: 'panel rev' }, formulario('consulta', null, { boton: 'Enviar por WhatsApp', abrirWhatsApp: true, aviso: 'Se abrirá WhatsApp con tu mensaje listo para enviar. Tu consulta también queda registrada para responderte.' })))));
@@ -288,7 +322,7 @@
     const d = e('dialog', { class: 'visor', 'aria-label': 'Fotos de ' + t });
     const cerrar = e('button', { type: 'button', class: 'cerrar', 'aria-label': 'Cerrar' }, '×'); cerrar.onclick = () => d.close();
     const fl = (dd, txt) => { const b = e('button', { type: 'button', class: 'flecha ' + (dd < 0 ? 'izq' : 'der'), 'aria-label': dd < 0 ? 'Anterior' : 'Siguiente' }, txt); b.onclick = () => ir(i + dd); return b; };
-    d.append(img, cerrar, fotos.length > 1 ? fl(-1, '‹') : null, fotos.length > 1 ? fl(1, '›') : null, fotos.length > 1 ? cont : null);
+    d.append(...[img, cerrar, fotos.length > 1 ? fl(-1, '‹') : null, fotos.length > 1 ? fl(1, '›') : null, fotos.length > 1 ? cont : null].filter(Boolean));
     d.addEventListener('keydown', ev => { if (ev.key === 'ArrowLeft') ir(i - 1); if (ev.key === 'ArrowRight') ir(i + 1); });
     let x0 = null; d.addEventListener('touchstart', ev => { x0 = ev.touches[0].clientX; }, { passive: true }); d.addEventListener('touchend', ev => { if (x0 == null) return; const dx = ev.changedTouches[0].clientX - x0; x0 = null; if (Math.abs(dx) > 40) ir(i + (dx < 0 ? 1 : -1)); }, { passive: true });
     d.onclick = ev => { if (ev.target === d) d.close(); };
@@ -308,14 +342,14 @@
     const volver = e('a', { class: 'volver', href: BASE + '#vehiculos' }, ico('atras'), 'Volver al catálogo');
     if (!v) {
       document.title = 'Unidad no disponible — Costich Automotores';
-      main.replaceChildren(volver, e('div', { class: 'panel' }, e('h1', { style: 'font-size:28px' }, 'Esta unidad ya no está publicada'), e('p', { class: 'aviso', style: 'font-size:16px;margin:10px 0 18px' }, 'Mirá las unidades disponibles o dejanos tu búsqueda.'), btnFlecha('Ver vehículos', BASE + '#vehiculos')));
+      pintar(volver, e('div', { class: 'panel' }, e('h1', { style: 'font-size:28px' }, 'Esta unidad ya no está publicada'), e('p', { class: 'aviso', style: 'font-size:16px;margin:10px 0 18px' }, 'Mirá las unidades disponibles o dejanos tu búsqueda.'), btnFlecha('Ver vehículos', BASE + '#vehiculos')));
       return;
     }
     const t = titulo(v) + (v.anio ? ' ' + v.anio : '');
     document.title = t + ' — ' + precio(v) + ' | Costich Automotores';
     const desc = [t, km(v), precio(v), 'Puerto San Julián'].filter(Boolean).join(' · ');
     meta('description', desc); meta('og:title', t, true); meta('og:description', desc, true); if (v.fotos[0]) meta('og:image', v.fotos[0], true);
-    const ld = { '@context': 'https://schema.org', '@type': 'Car', name: t, brand: v.marca, model: v.modelo, vehicleModelDate: v.anio, color: v.color, itemCondition: condicion(v) === '0km' ? 'https://schema.org/NewCondition' : 'https://schema.org/UsedCondition', mileageFromOdometer: v.kilometraje != null ? { '@type': 'QuantitativeValue', value: v.kilometraje, unitCode: 'KMT' } : undefined, fuelType: v.combustible, vehicleTransmission: v.transmision, image: v.fotos, offers: v.precio ? { '@type': 'Offer', price: v.precio, priceCurrency: v.moneda, availability: v.estado === 'Disponible' ? 'https://schema.org/InStock' : 'https://schema.org/LimitedAvailability' } : undefined };
+    const ld = { '@context': 'https://schema.org', '@type': 'Car', name: t, brand: L.nombreVehiculo(v.marca), model: L.nombreVehiculo(v.modelo), vehicleModelDate: v.anio, color: v.color, itemCondition: condicion(v) === '0km' ? 'https://schema.org/NewCondition' : 'https://schema.org/UsedCondition', mileageFromOdometer: v.kilometraje != null ? { '@type': 'QuantitativeValue', value: v.kilometraje, unitCode: 'KMT' } : undefined, fuelType: v.combustible, vehicleTransmission: v.transmision, image: v.fotos, offers: v.precio ? { '@type': 'Offer', price: v.precio, priceCurrency: v.moneda, availability: v.estado === 'Disponible' ? 'https://schema.org/InStock' : 'https://schema.org/LimitedAvailability' } : undefined };
     let s = document.getElementById('ld'); if (!s) { s = e('script', { type: 'application/ld+json', id: 'ld' }); document.head.append(s); } s.textContent = JSON.stringify(ld);
 
     const { principal, minis } = galeria(v, t);
@@ -324,12 +358,12 @@
     const compartir = e('button', { class: 'btn oscuro', type: 'button' }, ico('compartir'), 'Compartir');
     compartir.onclick = async () => { const url = new URL(urlUnidad(v), location.href).href; try { if (navigator.share) await navigator.share({ title: t, text: t + ' · ' + precio(v), url }); else { await navigator.clipboard.writeText(url); compartir.lastChild.textContent = 'Link copiado'; } } catch (_) { /* cancelado */ } };
     const alternativas = catalogo.filter(x => x.slug !== v.slug && x.estado === 'Disponible' && (x.carroceria === v.carroceria || x.marca === v.marca)).slice(0, 3);
-    main.replaceChildren(volver,
+    pintar(volver,
       e('div', { class: 'ficha' }, e('div', { class: 'galeria' }, principal, minis, videoDe(v, t)),
         e('div', {}, e('h1', {}, t), v.estado !== 'Disponible' ? e('span', { class: 'alerta-estado' }, vendido ? 'Unidad vendida' : 'Unidad reservada') : null,
           e('div', { class: 'precio' }, precio(v)),
-          e('ul', { class: 'specs' }, spec('Año', v.anio), spec('Kilómetros', km(v)), spec('Condición', condicion(v)), spec('Combustible', cap(v.combustible)), spec('Transmisión', cap(v.transmision)), spec('Tipo', cap(v.carroceria)), spec('Color', cap(v.color))),
-          v.descripcion ? e('p', { style: 'color:#d9cfd1' }, v.descripcion) : null,
+          e('ul', { class: 'specs' }, spec('Año', v.anio), spec('Kilómetros', km(v)), spec('Condición', condicion(v)), spec('Combustible', cap(v.combustible)), spec('Transmisión', cap(v.transmision)), spec('Tipo', L.tipoVehiculo(v.carroceria)), spec('Color', cap(v.color))),
+          v.descripcion ? e('p', { style: 'color:#d9cfd1' }, L.textoWeb(v.descripcion)) : null,
           vendido ? null : e('div', { class: 'ctas', style: 'justify-content:flex-start' }, botonWa(v, 'Consultar por este auto'), compartir))),
       vendido ? null : e('section', { class: 'bloque' }, calculadora(v)),
       vendido ? null : e('section', { class: 'bloque panel' }, e('h3', { style: 'font-size:20px;margin-bottom:14px' }, 'Dejanos tus datos y te respondemos'), pestanias(v, [['consulta', 'Consultar'], ['permuta', 'Ofrecer mi usado'], ['visita', 'Coordinar visita']])),
@@ -343,7 +377,7 @@
       ['Permuta', ['Tasamos tu vehículo actual sin cargo.', 'Te damos un valor de toma claro y por escrito.', 'Lo tomamos como parte de pago de la unidad que elijas.', 'Nos ocupamos de toda la transferencia.']],
       ['Consignación', ['Dejás tu vehículo en nuestra agencia.', 'Lo publicamos, mostramos y atendemos las consultas por vos.', 'Coordinamos las visitas y negociamos el mejor precio.', 'Cobrás cuando se concreta la venta, con todo en regla.']],
       ['Gestoría', ['Verificación policial y formularios.', 'Transferencia e inscripción en el registro.', 'Informes de dominio y libre deuda.', 'Te entregamos todo listo y a tu nombre.']]];
-    main.replaceChildren(
+    pintar(
       e('section', { class: 'seccion' }, e('div', { class: 'cabecera' }, e('span', { class: 'eyebrow' }, 'Cómo trabajamos'), e('h1', { style: 'font-size:clamp(34px,6vw,56px)' }, 'Financiación, permuta y ', e('span', { class: 'rojo' }, 'consignación')),
         e('p', {}, config.financiacion || 'Amplias facilidades de pago y planes a medida.'), e('p', { class: 'aviso' }, 'Condiciones y aprobación a confirmar con la agencia.')), calculadora(null)),
       e('section', { class: 'seccion pasos' }, bloques.map(([t, pasos]) => e('div', { class: 'panel rev' }, e('h3', {}, t), e('ol', {}, pasos.map(p => e('li', {}, p)))))),
@@ -354,7 +388,7 @@
 
   function nosotros() {
     document.title = 'Nosotros — Costich Automotores, Puerto San Julián';
-    main.replaceChildren(
+    pintar(
       e('section', { class: 'seccion' }, e('div', { class: 'cabecera' }, e('span', { class: 'eyebrow' }, 'Quiénes somos'), e('h1', { style: 'font-size:clamp(34px,6vw,56px)' }, 'Costich ', e('span', { class: 'rojo' }, 'Automotores'))),
         e('div', { class: 'texto' }, e('p', {}, 'Somos una agencia automotor de Puerto San Julián dedicada a la compra y venta de vehículos usados y 0km. Trabajamos con un stock seleccionado, verificado y listo para entregar.'),
           e('p', {}, 'Nuestro objetivo es simple: que cambiar de auto sea una experiencia clara y sin sorpresas. Por eso acompañamos cada operación de principio a fin, desde la tasación de tu vehículo hasta la transferencia final.'),
@@ -368,7 +402,7 @@
 
   function paginaTestimonios() {
     document.title = 'Testimonios y entregas — Costich Automotores';
-    main.replaceChildren(e('section', { class: 'seccion' }, e('div', { class: 'cabecera' }, e('span', { class: 'eyebrow' }, 'Testimonios'), e('h1', { style: 'font-size:clamp(34px,6vw,56px)' }, 'Clientes que ', e('span', { class: 'rojo' }, 'confiaron en nosotros')), e('p', {}, 'Todas las entregas que compartimos, con la foto y el vehículo de cada cliente.')),
+    pintar(e('section', { class: 'seccion' }, e('div', { class: 'cabecera' }, e('span', { class: 'eyebrow' }, 'Testimonios'), e('h1', { style: 'font-size:clamp(34px,6vw,56px)' }, 'Clientes que ', e('span', { class: 'rojo' }, 'confiaron en nosotros')), e('p', {}, 'Todas las entregas que compartimos, con la foto y el vehículo de cada cliente.')),
       e('div', { class: 'testis' }, testimonios.map(testimonioCard)),
       e('div', { class: 'ctas', style: 'margin-top:28px' }, btnFlecha('Ver vehículos', BASE + '#vehiculos'), e('a', { class: 'btn oscuro', href: BASE }, 'Volver al inicio'))));
   }
@@ -380,9 +414,15 @@
     observador = observador || new IntersectionObserver(ents => ents.forEach(x => { if (x.isIntersecting) { x.target.classList.add('on'); observador.unobserve(x.target); } }), { rootMargin: '0px 0px -8% 0px' });
     document.querySelectorAll('.rev:not(.on)').forEach(n => observador.observe(n));
   }
+  const ldAgencia = document.getElementById('ld-agencia');
   function render() {
     const q = new URLSearchParams(location.search);
     const u = q.get('unidad'), p = q.get('p');
+    // Datos para Google: los de la agencia solo en el inicio y los del auto solo en su ficha.
+    const enInicio = !u && !['financiacion', 'nosotros', 'testimonios'].includes(p);
+    if (ldAgencia) { if (enInicio) document.head.append(ldAgencia); else ldAgencia.remove(); }
+    const ldAuto = document.getElementById('ld'); if (ldAuto) ldAuto.remove();
+    main.classList.toggle('es-inicio', enInicio); document.body.classList.remove('hoja-abierta');
     if (u) ficha(u); else if (p === 'financiacion') financiacion(); else if (p === 'nosotros') nosotros(); else if (p === 'testimonios') paginaTestimonios(); else inicio();
     document.querySelectorAll('#nav a').forEach(a => { const h = new URL(a.href); if (!h.hash && h.search === location.search) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     document.getElementById('top').classList.remove('abierto');
@@ -411,7 +451,7 @@
   }
 
   async function iniciar() {
-    main.replaceChildren(e('p', { class: 'vacio', style: 'padding:120px 0' }, 'Cargando…'));
+    pintar(e('p', { class: 'vacio', style: 'padding:120px 0' }, 'Cargando…'));
     try {
       const [cat, cfg, tes] = await Promise.all([llamar('web_catalogo'), llamar('web_config'), llamar('web_testimonios').catch(() => ({ data: [] }))]);
       if (cat.error) throw cat.error;
@@ -419,7 +459,7 @@
       config = Object.assign(config, (cfg && cfg.data) || {});
       testimonios = (tes && !tes.error && tes.data) || [];
     } catch (x) {
-      main.replaceChildren(e('div', { class: 'panel', style: 'margin-top:60px' }, e('h1', { style: 'font-size:28px' }, 'No pudimos cargar la página'), e('p', { class: 'aviso', style: 'font-size:16px;margin-top:10px' }, 'Probá de nuevo en unos minutos o escribinos por WhatsApp.')));
+      pintar(e('div', { class: 'panel', style: 'margin-top:60px' }, e('h1', { style: 'font-size:28px' }, 'No pudimos cargar la página'), e('p', { class: 'aviso', style: 'font-size:16px;margin-top:10px' }, 'Probá de nuevo en unos minutos o escribinos por WhatsApp.')));
       console.error(x); return;
     }
     pie();

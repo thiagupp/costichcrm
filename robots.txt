@@ -1,0 +1,13 @@
+# Web pública: permitida. CRM y /api/: bloqueados.
+# Los archivos de abajo son los que /web/ necesita para que Google vea el catálogo.
+User-agent: *
+Allow: /web/
+Allow: /assets/
+Allow: /icons/
+Allow: /js/costich-logic.js
+Allow: /demo/demo-switch.js
+Allow: /sitemap.xml
+Disallow: /api/
+Disallow: /
+
+Sitemap: https://costichcrm.vercel.app/sitemap.xml

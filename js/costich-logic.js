@@ -954,7 +954,53 @@
     return base;
   }
 
-  return { TZ, norm, cap, partesAR, hoyAR, sumarDias, fechaLarga, parsearFecha, parsearHora, parsearMonto, detectarVehiculo, describirVehiculo, normalizarTelefono,
+  // ───────────── Cómo se muestran los datos en la web pública ─────────────
+  const limpiarEspacios = s => String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
+  const enTitulo = s => limpiarEspacios(s).toLowerCase().replace(/(^|[\s-])(\p{L})/gu, (m, a, b) => a + b.toUpperCase());
+  const MARCAS_SIGLA = ['BMW', 'VW', 'DS', 'BYD', 'JAC', 'GWM', 'MG', 'RAM', 'JMC', 'DFSK', 'BAIC', 'KTM', 'GMC'];
+  /** Marca o modelo: CITROEN → Citroën, bmw → BMW, sw4 → SW4, HILUX → Hilux. */
+  function nombreVehiculo(x) {
+    const s = limpiarEspacios(x);
+    if (MARCAS_SIGLA.includes(s.toUpperCase()) || (s.length <= 4 && /\d/.test(s))) return s.toUpperCase();
+    return enTitulo(s).replace(/(^|\s)Citroen(?=\s|$)/g, '$1Citroën');
+  }
+  const SIGLAS_VERSION = new Set(('SRX SRV SR DX SW XL XLT XLS XEI XLI SEG SE SEL SX EX LX EXL EXT ELX HLX LT LTZ LTD LS RS SS GT GTS GTI GTD GLI GLS GL GLX GLE GLA GLC VTI VTR THP HDI TDI TSI TDCI CRDI MSI FSI TFSI GDI GSE MPI JTD DCI TD TB T ' +
+    'AT MT CVT DSG AMT ABS ESP PK FL DC CD CS CC CV HP AWD FWD RWD TRD GR AMG WRX STI PHEV HEV MHEV BEV EV GNC SUV USB LED II III IV VI').split(' '));
+  /** Versión en formato título, sin espacios dobles. Respeta siglas (SRX, XL, VTI) y todo lo que lleva números (4X4, 4x2, 2.0, MY25) tal como se cargó. */
+  function versionVehiculo(x) {
+    return limpiarEspacios(x).replace(/[^\s\-\/+(),]+/g, (p, i) => {
+      if (/\d/.test(p)) return p;
+      if (SIGLAS_VERSION.has(p.toUpperCase())) return p === p.toLowerCase() ? p.toUpperCase() : p;
+      if (i && /^(de|del|con|y|e)$/i.test(p)) return p.toLowerCase();
+      if (p !== p.toUpperCase() && p !== p.toLowerCase()) return p; // ya viene escrita con mayúsculas y minúsculas
+      return p.charAt(0).toUpperCase() + p.slice(1).toLowerCase();
+    });
+  }
+  const tipoVehiculo = x => enTitulo(x).replace(/(^|[\s-])Suv(?=[\s-]|$)/g, '$1SUV');
+  const textoWeb = x => String(x || '').replace(/[ \t]{2,}/g, ' ').replace(/(^|[^\p{L}])(CITROEN|citroen|Citroen)(?!\p{L})/gu, (m, a, b) => a + (b === 'CITROEN' ? 'CITROËN' : 'Citroën')).trim();
+
+  // ───────────── Requisitos para publicar en la web ─────────────
+  const MIN_FOTOS_WEB = 6;
+  function cantidadFotos(v) {
+    let f = v.fotos; if (typeof f === 'string') { try { f = JSON.parse(f); } catch (e) { f = []; } }
+    const n = Array.isArray(f) ? f.filter(Boolean).length : 0;
+    return n || (v.foto_url ? 1 : 0);
+  }
+  function faltanParaPublicar(v) {
+    const n = cantidadFotos(v), vacio = x => x == null || String(x).trim() === '';
+    return [n < MIN_FOTOS_WEB && 'fotos en la galería (tiene ' + n + ' de ' + MIN_FOTOS_WEB + ')', !(Number(v.precio_publico) > 0) && 'precio público', vacio(v.marca) && 'marca', vacio(v.modelo) && 'modelo',
+      !Number(v.anio) && 'año', vacio(v.kilometraje) && 'kilometraje', vacio(v.combustible) && 'combustible', vacio(v.transmision) && 'transmisión'].filter(Boolean);
+  }
+  /** Borrador de descripción: solo usa datos cargados en la ficha y el equipamiento que escribe el usuario. */
+  function descripcionSugerida(v, equipamiento) {
+    const nombre = [nombreVehiculo(v.marca), nombreVehiculo(v.modelo), versionVehiculo(v.version)].filter(Boolean).join(' ');
+    const datos = [v.anio ? 'año ' + v.anio : null, v.kilometraje != null && v.kilometraje !== '' ? Number(v.kilometraje).toLocaleString('es-AR') + ' km' : null].filter(Boolean).join(', ');
+    const mecanica = [v.combustible ? 'motor ' + limpiarEspacios(v.combustible).toLowerCase() : null, v.transmision ? 'transmisión ' + limpiarEspacios(v.transmision).toLowerCase() : null, v.color ? 'color ' + limpiarEspacios(v.color).toLowerCase() : null].filter(Boolean).join(', ');
+    const eq = limpiarEspacios(equipamiento).replace(/[.\s]+$/, '');
+    return [nombre + (datos ? ', ' + datos : '') + '.', mecanica ? mecanica.charAt(0).toUpperCase() + mecanica.slice(1) + '.' : null, eq ? 'Equipamiento: ' + eq + '.' : null].filter(Boolean).join(' ');
+  }
+
+  return { nombreVehiculo, versionVehiculo, tipoVehiculo, textoWeb, enTitulo, MIN_FOTOS_WEB, cantidadFotos, faltanParaPublicar, descripcionSugerida, TZ, norm, cap, partesAR, hoyAR, sumarDias, fechaLarga, parsearFecha, parsearHora, parsearMonto, detectarVehiculo, describirVehiculo, normalizarTelefono,
     detectarLocalidad, distanciaKm, LOCALIDADES, interpretar, resumirAcciones, fmtMonto, buscarClientes, normalizarUrl, origenDeUrl, parsearAviso, posibleDuplicado,
     bajaDePrecio, calcularCompra, coincidencias, alertasOperativas, alertasAdministracion, alertasPosventa, alertasBusquedas, estadisticasWeb, planesValidos, simularCuotas, rankingVendedores, medioDesdeEnlace, numeroALetras, tasarPermuta, extraerPrecios, slugVehiculo, textoPublicacion, avisoVendidoPendiente, extraerNombre };
 });

@@ -15,16 +15,18 @@
       const w = pub(v.id, 'web');
       const estadoWeb = v.publicar_web ? (w && w.error ? ['bad', 'Error'] : ['ok', v.estado === 'Disponible' ? 'Publicada' : v.estado]) : ['off', 'No publicada'];
       const pend = Ops.datos.publicaciones.filter(p => p.vehiculo_id === v.id && p.accion_pendiente).length;
-      return h('tr', {}, h('td', {}, h('strong', {}, L.describirVehiculo(v)), h('div', { class: 'ops-muted', style: 'font-size:12px' }, (v.patente || '') + ' · ' + (v.consignado ? 'consignada' : 'propia') + ' · ' + (v.fecha_ingreso ? daysStock(v.fecha_ingreso) + ' días' : 'sin fecha de ingreso'))),
+      const nf = L.cantidadFotos(v), pocas = v.publicar_web && nf < L.MIN_FOTOS_WEB;
+      return h('tr', { class: pocas ? 'ops-pocas-fotos' : null }, h('td', {}, h('strong', {}, L.describirVehiculo(v)), h('div', { class: 'ops-muted', style: 'font-size:12px' }, (v.patente || '') + ' · ' + (v.consignado ? 'consignada' : 'propia') + ' · ' + (v.fecha_ingreso ? daysStock(v.fecha_ingreso) + ' días' : 'sin fecha de ingreso'))),
         h('td', {}, v.etapa || '—', h('div', { class: 'ops-muted', style: 'font-size:12px' }, v.ubicacion || '')),
         h('td', {}, v.precio_publico ? Ops.fmt(v.precio_publico, v.moneda_publica || v.moneda) : h('span', { class: 'ops-muted' }, 'sin precio público')),
         h('td', {}, h('span', { class: 'ops-state ' + estadoWeb[0] }, estadoWeb[1]), w && w.ultimo_sync ? h('div', { class: 'ops-muted', style: 'font-size:11.5px' }, 'sync ' + new Date(w.ultimo_sync).toLocaleString('es-AR', { timeZone: L.TZ, dateStyle: 'short', timeStyle: 'short' })) : null),
+        h('td', {}, h('span', { class: 'ops-state ' + (pocas ? 'amarillo' : nf < L.MIN_FOTOS_WEB ? 'off' : 'ok'), title: pocas ? 'Publicada con menos de ' + L.MIN_FOTOS_WEB + ' fotos' : null }, nf + (nf === 1 ? ' foto' : ' fotos'))),
         h('td', {}, pend ? h('span', { class: 'ops-state warn' }, pend + ' pendiente(s)') : '—'),
         h('td', {}, btn('Abrir', 'sm', () => Sec.abrir(v.id))));
     });
     root.append(h('div', { class: 'ops-page' },
       h('div', { class: 'ops-page-head' }, h('div', { style: 'flex:1' }, h('h2', {}, 'Web y publicaciones'), h('p', {}, 'La web muestra solo unidades aprobadas, con precio público y datos confirmados. Costos, márgenes y clientes nunca salen del CRM.')), h('a', { class: 'ops-btn', href: URL_WEB(), target: '_blank', rel: 'noopener' }, 'Ver web ↗')),
-      h('div', { class: 'ops-card ops-scroll' }, h('table', { class: 'ops-table' }, h('thead', {}, h('tr', {}, ['Unidad', 'Etapa', 'Precio público', 'Web', 'Canales', ''].map(x => h('th', {}, x)))), h('tbody', {}, filas.length ? filas : h('tr', {}, h('td', { colspan: 6, class: 'ops-empty' }, 'Sin unidades.'))))),
+      h('div', { class: 'ops-card ops-scroll' }, h('table', { class: 'ops-table' }, h('thead', {}, h('tr', {}, ['Unidad', 'Etapa', 'Precio público', 'Web', 'Fotos', 'Canales', ''].map(x => h('th', {}, x)))), h('tbody', {}, filas.length ? filas : h('tr', {}, h('td', { colspan: 7, class: 'ops-empty' }, 'Sin unidades.'))))),
       Ops.redes ? Ops.redes.tarjeta() : null, tarjetaTestimonios()));
   };
 
@@ -86,6 +88,26 @@
 
   Sec.marcarWeb = marcarWeb;
 
+  // Aviso al publicar sin descripción: propone un texto para revisar. Devuelve los cambios a guardar, {} (publicar sin descripción) o null (cancelar).
+  function pedirDescripcion(v, escrito) {
+    return new Promise(listo => {
+      let r = null, tocado = !!escrito;
+      const d = h('dialog', { class: 'ops-sheet' });
+      const equipo = h('input', { maxlength: 300, placeholder: 'Ej.: aire acondicionado, pantalla táctil, cámara de retroceso' });
+      const texto = h('textarea', { rows: 6 }); texto.value = escrito || L.descripcionSugerida(v);
+      equipo.oninput = () => { if (!tocado) texto.value = L.descripcionSugerida(v, equipo.value); };
+      texto.oninput = () => { tocado = true; };
+      const cerrar = x => { r = x; d.close(); };
+      d.append(h('div', { class: 'ops-sheet-head' }, h('h2', {}, 'Esta unidad no tiene descripción'), btn('Cancelar', 'ghost', () => cerrar(null))),
+        h('div', { class: 'ops-sheet-body' }, h('p', { style: 'margin-top:0' }, 'Te armamos un texto con los datos de la ficha. Sumá el equipamiento, revisalo y corregí lo que haga falta antes de guardar.'),
+          h('div', { class: 'ops-form' }, h('label', { class: 'ops-field full' }, 'Equipamiento (solo lo que confirmaste)', equipo), h('label', { class: 'ops-field full' }, 'Descripción que se va a publicar', texto)),
+          h('div', { class: 'ops-row', style: 'margin-top:10px' },
+            btn('Guardar y publicar', 'primary', () => { const t = texto.value.trim(); if (!t) return Ops.toast('Escribí la descripción o elegí «Publicar sin descripción».', 'error'); cerrar({ descripcion_publica: t }); }),
+            btn('Publicar sin descripción', 'ghost', () => cerrar({})))));
+      document.body.append(d); d.onclose = () => { d.remove(); listo(r); }; d.showModal();
+    });
+  }
+
   Sec.abrir = id => {
     const v = Ops.vehiculo(id); if (!v) return;
     if (section !== 'ops:publicacion') Ops.irA('ops:publicacion');
@@ -111,14 +133,16 @@
       try { await actualizar(v, cambios, 'Ficha guardada'); if (v.publicar_web) await marcarWeb(v, 'Publicado'); d.close(); Sec.abrir(id); } catch (e) { Ops.err(e); }
     });
     const publicada = !!v.publicar_web;
-    const faltan = [!v.precio_publico && 'precio público', !(fotos.length || v.foto_url) && 'al menos una foto', !v.marca && 'marca', !v.modelo && 'modelo'].filter(Boolean);
+    const faltan = L.faltanParaPublicar(v);
     const publicar = btn(publicada ? 'Retirar de la web' : Ops.redes && Ops.redes.activo() && v.estado === 'Disponible' ? 'Publicar en la web y redes' : 'Publicar en la web', publicada ? 'ghost' : 'primary', async () => {
       try {
         if (publicada) { if (!confirm('¿Retirar la unidad de la web?')) return; await actualizar(v, { publicar_web: false }, 'Retirada de la web'); await marcarWeb(v, 'Retirado'); }
         else {
           if (faltan.length) return Ops.toast('Antes de publicar falta: ' + faltan.join(', '), 'error');
+          let extra = {};
+          if (!String(v.descripcion_publica || '').trim()) { const r = await pedirDescripcion(v, f.descripcion_publica.value.trim()); if (!r) return; extra = r; }
           const slug = v.slug || L.slugVehiculo(v);
-          await actualizar(v, { publicar_web: true, slug, etapa: v.estado === 'Disponible' ? 'Publicado' : v.etapa }, 'Publicada en la web');
+          await actualizar(v, Object.assign({ publicar_web: true, slug }, extra, { etapa: v.estado === 'Disponible' ? 'Publicado' : v.etapa }), 'Publicada en la web');
           await marcarWeb(Object.assign({}, v, { slug }), 'Publicado');
           if (Ops.redes && Ops.redes.activo() && v.estado === 'Disponible') Ops.redes.publicar(Ops.vehiculo(id) || v); // sigue solo y avisa al terminar
         }

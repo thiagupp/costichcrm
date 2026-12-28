@@ -251,3 +251,38 @@ dialog.visor .cerrar { position: absolute; top: max(12px, env(safe-area-inset-to
 .mapa iframe{pointer-events:none}
 svg{width:18px;height:18px;flex:none}
 .volver svg{width:16px;height:16px}
+
+/* ── Inicio en celular, filtros en panel y teléfono ── */
+.solo-celular { display: none !important; }
+.tel { text-decoration: none; font-weight: 600; }
+.pie-sitio a.btn { color: #fff; width: fit-content; margin-top: 10px; padding: 12px 22px; }
+@media (max-width: 760px) {
+  .solo-escritorio { display: none !important; }
+  .banner.solo-celular, .barra-filtros.solo-celular, .hoja-cab.solo-celular, .hoja-pie.solo-celular { display: flex !important; }
+  .btn.solo-celular { display: inline-flex !important; }
+  .rotulo.solo-celular { display: block !important; }
+  .hero { padding: 28px 0 24px; }
+  .logo-circ { width: 112px; margin-bottom: 18px; }
+  /* Servicios después del catálogo */
+  main.es-inicio { display: flex; flex-direction: column; }
+  main.es-inicio > * { order: 2; min-width: 0; }
+  main.es-inicio > #inicio, main.es-inicio > #vehiculos { order: 0; }
+  main.es-inicio > .servicios { order: 1; padding-top: 24px; }
+  .grid .banner { margin: 0; padding: 22px; }
+  .barra-filtros { align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; scroll-margin-top: 90px; }
+  .cantidad { color: #d9cfd1; font-size: 15px; font-weight: 600; }
+  .panel-filtros { display: none; }
+  .panel-filtros.abierto { display: flex; align-items: flex-end; position: fixed; inset: 0; z-index: 60; background: #000000b3; }
+  .hoja { width: 100%; max-height: 88dvh; overflow-y: auto; overscroll-behavior: contain; background: #0f0707; border: 1px solid #ffffff24; border-bottom: 0; border-radius: 22px 22px 0 0; padding: 18px 16px calc(16px + env(safe-area-inset-bottom)); animation: subir .25s ease; }
+  .hoja-cab { align-items: center; justify-content: space-between; margin-bottom: 14px; }
+  .hoja-cab h3 { font-size: 20px; }
+  .cerrar-hoja { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: #0b0505; color: #fff; font-size: 26px; line-height: 1; }
+  .hoja .filtros { display: grid; grid-template-columns: 1fr; margin-bottom: 16px; }
+  .hoja .filtros select { width: 100%; font-size: 16px; border-radius: 12px; }
+  .rotulo { margin-top: 6px; font-size: 13px; color: #cdbfc1; font-weight: 600; }
+  .hoja-pie { gap: 10px; }
+  .hoja-pie .btn:last-child { flex: 1; }
+  body.hoja-abierta { overflow: hidden; }
+}
+@keyframes subir { from { transform: translateY(100%); } }
+@media (prefers-reduced-motion: reduce) { .hoja { animation: none; } }
