@@ -4,6 +4,8 @@
    - El texto se arma acá con datos públicos de la base: no se acepta texto del navegador.
    - Con accion "estado" edita el texto del post de Facebook que ya salió, para avisar que la unidad se vendió. Instagram no permite editar textos por API.
    - Cada canal se "toma" con un cambio de estado atómico: dos toques o dos personas no publican dos veces.
+   - Con accion "libre" publica o programa un post libre (tabla posts_libres). El texto sale de la base y solo el administrador puede aprobarlo (RLS).
+     Facebook lo guarda programado y lo publica solo; Instagram no permite programar por API: queda pendiente para confirmarlo a la hora elegida.
    Variable de entorno en Vercel: META_PAGE_TOKEN (token de un usuario del sistema de Meta Business, o de la página). Nunca sale del servidor. */
 const L = require('../js/costich-logic.js');
 const SUPABASE_URL = 'https://lvfcgfumjohlrqwcyuxp.supabase.co';
@@ -34,10 +36,12 @@ async function publicarFinal(graph, ruta, params) {
   try { return await graph(ruta, params); }
   catch (e) { if (!e.rechazado) { const x = new Error('Meta no confirmó la publicación. Mirá si salió antes de reintentar.'); x.dudoso = true; throw x; } throw e; }
 }
-async function facebook(cuenta, texto, fotos) {
+async function facebook(cuenta, texto, fotos, cuando) {
   const { graph } = cuenta;
-  const ids = await Promise.all(fotos.map(url => graph(cuenta.id + '/photos', { url, published: false })));
-  const p = await publicarFinal(graph, cuenta.id + '/feed', { message: texto, attached_media: ids.map(x => ({ media_fbid: x.id })) });
+  const ids = await Promise.all(fotos.map(url => graph(cuenta.id + '/photos', Object.assign({ url, published: false }, cuando ? { temporary: true } : {}))));
+  const p = await publicarFinal(graph, cuenta.id + '/feed', Object.assign({ message: texto },
+    ids.length ? { attached_media: ids.map(x => ({ media_fbid: x.id })) } : {},
+    cuando ? { published: false, scheduled_publish_time: Math.floor(cuando / 1000) } : {}));
   return { id: p.id, url: 'https://www.facebook.com/' + p.id };
 }
 async function listo(graph, id) {
@@ -75,6 +79,67 @@ async function cuentaMeta() {
   return { id: pag.id, nombre: pag.name, instagram: pag.instagram_business_account || null, graph: pag.access_token ? conToken(pag.access_token) : graph };
 }
 
+const MINUTO = 60000;
+async function postLibre(cuerpo, rest, res) {
+  const id = cuerpo.post_id, cancelar = cuerpo.accion === 'libre_cancelar';
+  if (!UUID.test(String(id || ''))) return responder(res, 400, { error: 'Post inválido' });
+  const [p] = await rest('posts_libres?id=eq.' + id + '&select=*');
+  if (!p) return responder(res, 404, { error: 'El post ya no existe' });
+  if (p.updated_at !== cuerpo.version) return responder(res, 409, { error: 'El post cambió desde que lo abriste. Revisalo de nuevo antes de aprobar.' });
+  const fecha = p.programado_para ? Date.parse(p.programado_para) : 0, futuro = fecha > Date.now(), resultados = Object.assign({}, p.resultados);
+  if (cancelar ? p.estado !== 'Programado' : !['Borrador', 'Error', 'Programado'].includes(p.estado)) return responder(res, 409, { error: 'El post está en estado "' + p.estado + '"' });
+  if (cancelar && fecha < Date.now() + MINUTO) return responder(res, 409, { error: 'Ya es la hora de publicación: no se puede cancelar desde acá.' });
+  const faltan = p.canales.filter(c => PUBLICAR[c] && !(resultados[c] && (resultados[c].id || resultados[c].dudoso)));
+  const fotos = p.medios || [];
+  if (!cancelar) {
+    if (p.estado === 'Programado' && futuro) return responder(res, 409, { error: 'El post ya está programado' });
+    if (p.estado === 'Borrador' && fecha && !futuro) return responder(res, 409, { error: 'La fecha elegida ya pasó. Cambiala o publicalo ahora.' });
+    if (futuro && faltan.includes('facebook') && (fecha < Date.now() + 11 * MINUTO || fecha > Date.now() + 29 * 1440 * MINUTO)) return responder(res, 409, { error: 'Para programar, elegí una hora entre 15 minutos y 29 días desde ahora.' });
+    if (!faltan.length) return responder(res, 409, { error: 'No queda nada por publicar' });
+    if (!fotos.every(fotoValida) || fotos.length > 10) return responder(res, 409, { error: 'Hay fotos que no son válidas. Volvé a cargarlas.' });
+    if (faltan.includes('instagram') && !fotos.length) return responder(res, 409, { error: 'Instagram necesita al menos una foto' });
+  }
+  const cuenta = await cuentaMeta();
+  // Toma atómica: exige el mismo texto que vio el administrador y evita que dos toques publiquen dos veces.
+  const quien = cuerpo.usuario_id;
+  let tomado;
+  try {
+    [tomado] = await rest('posts_libres?id=eq.' + id + '&estado=eq.' + p.estado + '&updated_at=eq.' + encodeURIComponent(p.updated_at), { method: 'PATCH', body: JSON.stringify(Object.assign({ estado: 'Publicando' }, !cancelar && UUID.test(String(quien || '')) ? { aprobado_por: quien, aprobado_at: new Date().toISOString() } : {})) });
+  } catch (e) { if (e.status === 403) return responder(res, 403, { error: 'Solo el administrador puede aprobar y publicar' }); throw e; }
+  if (!tomado) return responder(res, 409, { error: 'Otra persona ya está procesando este post, o no tenés permiso' });
+  const guardar = c => rest('posts_libres?id=eq.' + id, { method: 'PATCH', body: JSON.stringify(c) }).then(f => { if (!f.length) throw new Error('No se pudo anotar'); });
+
+  if (cancelar) {
+    const fb = resultados.facebook;
+    try {
+      if (fb && fb.id) {
+        if (!new RegExp('^' + PAGINA + '_\\d+$').test(fb.id)) throw new Error('El post no es de la página de Costich Automotores.');
+        const r = await cuenta.graph(fb.id, {}, 'DELETE'); if (r.success === false) throw new Error('Meta no aceptó la cancelación.');
+      }
+    } catch (e) {
+      await guardar({ estado: 'Programado', resultados: Object.assign({}, resultados, { facebook: Object.assign({}, fb, { error: 'No se confirmó la cancelación: ' + e.message }) }) }).catch(() => {});
+      return responder(res, 502, { error: 'No se pudo cancelar: ' + e.message });
+    }
+    await guardar({ estado: 'Borrador', resultados: {}, aprobado_por: null, aprobado_at: null });
+    return responder(res, 200, { cancelado: true });
+  }
+
+  const canales = await Promise.all(faltan.map(async canal => {
+    if (canal === 'instagram' && futuro) { resultados.instagram = { pendiente: true }; return { canal, ok: true, pendiente: true }; }
+    try {
+      const hecho = await PUBLICAR[canal](cuenta, p.texto, fotos, canal === 'facebook' && futuro ? fecha : null);
+      resultados[canal] = { id: hecho.id, url: hecho.url };
+    } catch (e) { resultados[canal] = Object.assign({ error: e.message }, e.dudoso ? { dudoso: true } : {}); }
+    await guardar({ resultados }).catch(() => {});
+    const r = resultados[canal];
+    return r.id ? { canal, ok: true, url: r.url, programado: canal === 'facebook' && futuro } : { canal, ok: false, error: r.error };
+  }));
+  const todos = p.canales.map(c => resultados[c] || {});
+  const estado = todos.some(r => r.dudoso) ? 'Revisar' : todos.some(r => r.error && !r.id) ? 'Error' : futuro ? 'Programado' : 'Publicado';
+  let aviso; try { await guardar({ estado, resultados }); } catch (e) { aviso = 'No se pudo anotar el resultado en el CRM. Mirá si salió antes de reintentar.'; }
+  return responder(res, 200, { estado, canales, aviso });
+}
+
 async function handler(req, res) {
   if (!['GET', 'POST'].includes(req.method)) return responder(res, 405, { error: 'Método no permitido' });
   const auth = String(req.headers.authorization || '');
@@ -82,7 +147,7 @@ async function handler(req, res) {
   const rest = async (ruta, opciones = {}) => {
     const r = await pedir(SUPABASE_URL + '/rest/v1/' + ruta, Object.assign({}, opciones, { headers: { apikey: SUPABASE_KEY, Authorization: auth, 'Content-Type': 'application/json', Prefer: 'return=representation' } }), 8000);
     if (r.status === 401) { const e = new Error('Sesión inválida'); e.codigo = 401; throw e; }
-    if (!r.ok) throw new Error('La base respondió ' + r.status);
+    if (!r.ok) { const e = new Error('La base respondió ' + r.status); e.status = r.status; throw e; }
     return r.json();
   };
   try {
@@ -95,8 +160,10 @@ async function handler(req, res) {
       try { const c = await cuentaMeta(); return responder(res, 200, { conectado: true, pagina: c.nombre, instagram: c.instagram && c.instagram.username || null }); }
       catch (e) { return responder(res, 200, { conectado: false, error: e.message }); }
     }
-    if (!(par.redes && par.redes.activo === true)) return responder(res, 409, { error: 'La publicación automática está apagada' });
     let cuerpo = req.body; if (typeof cuerpo === 'string') { try { cuerpo = JSON.parse(cuerpo); } catch (e) { cuerpo = null; } }
+    // Los posts libres se aprueban uno por uno: no dependen de la publicación automática de unidades.
+    if (cuerpo && ['libre', 'libre_cancelar'].includes(cuerpo.accion)) return await postLibre(cuerpo, rest, res);
+    if (!(par.redes && par.redes.activo === true)) return responder(res, 409, { error: 'La publicación automática está apagada' });
     const id = cuerpo && cuerpo.vehiculo_id;
     if (!UUID.test(String(id || ''))) return responder(res, 400, { error: 'Unidad inválida' });
     const [v] = await rest('vehiculos?id=eq.' + id + '&select=id,marca,modelo,version,anio,kilometraje,combustible,color,precio_publico,moneda_publica,moneda,descripcion_publica,estado,publicar_web');

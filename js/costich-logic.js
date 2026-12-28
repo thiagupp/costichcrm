@@ -939,6 +939,15 @@
   const llamadoAccion = v => LLAMADOS[[...String(v.id || describirVehiculo(v))].reduce((a, c) => a + c.charCodeAt(0), 0) % LLAMADOS.length];
   const VENDIDO = '🔴 VENDIDO';
   // El post en Facebook tiene que decir "vendido" si y solo si la unidad está vendida (si se anula la venta, vuelve al texto normal).
+  const mencionaPrecio = t => String(t || '').split('\n').some(x => CON_PRECIO.test(x));
+  // Estado visible de un post libre. Facebook publica solo a la hora elegida; Instagram no permite programar y se confirma a mano.
+  function estadoPostLibre(p, ahora = new Date()) {
+    const r = p.resultados || {}, vencido = !p.programado_para || new Date(p.programado_para) <= ahora;
+    const faltaInstagram = p.estado === 'Programado' && vencido && p.canales.includes('instagram') && !(r.instagram && r.instagram.id);
+    const trabado = p.estado === 'Revisar' || (p.estado === 'Publicando' && ahora - new Date(p.updated_at) > 180000);
+    const texto = faltaInstagram ? 'Falta publicar en Instagram' : trabado ? 'Revisar si salió' : p.estado === 'Programado' && vencido ? 'Publicado' : p.estado;
+    return { texto, faltaInstagram, trabado, cancelable: p.estado === 'Programado' && !vencido, clase: faltaInstagram || trabado ? 'warn' : p.estado === 'Error' ? 'bad' : p.estado === 'Borrador' ? 'off' : 'ok' };
+  }
   const avisoVendidoPendiente = (v, p) => !!(v && p && p.canal === 'facebook' && p.remote_id && (v.estado === 'Vendido') !== String(p.texto || '').startsWith(VENDIDO));
   function textoPublicacion(v, canal, cfg = {}) {
     const vendido = v.estado === 'Vendido';
@@ -1002,5 +1011,5 @@
 
   return { nombreVehiculo, versionVehiculo, tipoVehiculo, textoWeb, enTitulo, MIN_FOTOS_WEB, cantidadFotos, faltanParaPublicar, descripcionSugerida, TZ, norm, cap, partesAR, hoyAR, sumarDias, fechaLarga, parsearFecha, parsearHora, parsearMonto, detectarVehiculo, describirVehiculo, normalizarTelefono,
     detectarLocalidad, distanciaKm, LOCALIDADES, interpretar, resumirAcciones, fmtMonto, buscarClientes, normalizarUrl, origenDeUrl, parsearAviso, posibleDuplicado,
-    bajaDePrecio, calcularCompra, coincidencias, alertasOperativas, alertasAdministracion, alertasPosventa, alertasBusquedas, estadisticasWeb, planesValidos, simularCuotas, rankingVendedores, medioDesdeEnlace, numeroALetras, tasarPermuta, extraerPrecios, slugVehiculo, textoPublicacion, avisoVendidoPendiente, extraerNombre };
+    bajaDePrecio, calcularCompra, coincidencias, alertasOperativas, alertasAdministracion, alertasPosventa, alertasBusquedas, estadisticasWeb, planesValidos, simularCuotas, rankingVendedores, medioDesdeEnlace, numeroALetras, tasarPermuta, extraerPrecios, slugVehiculo, textoPublicacion, mencionaPrecio, estadoPostLibre, avisoVendidoPendiente, extraerNombre };
 });

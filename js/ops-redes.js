@@ -81,5 +81,5 @@
     }).catch(e => { estado.textContent = 'No se pudo verificar la conexión: ' + e.message; });
     return card;
   }
-  Ops.redes = { activo, publicar, avisarVenta, tarjeta, CANALES };
+  Ops.redes = { llamar, activo, publicar, avisarVenta, tarjeta, CANALES };
 })();

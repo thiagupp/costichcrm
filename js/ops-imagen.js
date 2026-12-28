@@ -132,6 +132,18 @@
     redibujar();
   };
 
+  // Fotos para posts libres: completas en 4:5, en JPG (lo que aceptan Facebook e Instagram). Recibe archivos o direcciones.
+  Ops.adaptarFoto = async function (origen, n) {
+    const propia = origen instanceof Blob ? URL.createObjectURL(origen) : null;
+    try {
+      const foto = propia ? await cargarImg(propia) : await cargarFoto(origen), canvas = document.createElement('canvas');
+      const W = canvas.width = 1080, H = canvas.height = 1350, ctx = canvas.getContext('2d'), k = Math.min(W / foto.width, H / foto.height), w = foto.width * k, a = foto.height * k;
+      ctx.filter = 'blur(40px)'; cubrir(ctx, foto, -60, -60, W + 120, H + 120); ctx.filter = 'none'; ctx.fillStyle = 'rgba(11,5,5,.65)'; ctx.fillRect(0, 0, W, H);
+      ctx.drawImage(foto, (W - w) / 2, (H - a) / 2, w, a);
+      return await new Promise((ok, mal) => canvas.toBlob(b => b ? ok(new File([b], 'post-' + n + '.jpg', { type: 'image/jpeg' })) : mal(new Error('No se pudo preparar la foto')), 'image/jpeg', 0.88));
+    } finally { if (propia) URL.revokeObjectURL(propia); }
+  };
+
   // Piezas para la publicación automática: placa con datos + el resto de las fotos completas en 4:5 (Instagram recorta todo como la primera).
   Ops.piezasRedes = async function (v, max = 10) {
     const fotos = (Array.isArray(v.fotos) && v.fotos.length ? v.fotos : [v.foto_url]).filter(Boolean).slice(0, max);

@@ -27,7 +27,7 @@
     root.append(h('div', { class: 'ops-page' },
       h('div', { class: 'ops-page-head' }, h('div', { style: 'flex:1' }, h('h2', {}, 'Web y publicaciones'), h('p', {}, 'La web muestra solo unidades aprobadas, con precio público y datos confirmados. Costos, márgenes y clientes nunca salen del CRM.')), h('a', { class: 'ops-btn', href: URL_WEB(), target: '_blank', rel: 'noopener' }, 'Ver web ↗')),
       h('div', { class: 'ops-card ops-scroll' }, h('table', { class: 'ops-table' }, h('thead', {}, h('tr', {}, ['Unidad', 'Etapa', 'Precio público', 'Web', 'Fotos', 'Canales', ''].map(x => h('th', {}, x)))), h('tbody', {}, filas.length ? filas : h('tr', {}, h('td', { colspan: 7, class: 'ops-empty' }, 'Sin unidades.'))))),
-      Ops.redes ? Ops.redes.tarjeta() : null, tarjetaTestimonios()));
+      Ops.posts ? Ops.posts.tarjeta() : null, Ops.redes ? Ops.redes.tarjeta() : null, tarjetaTestimonios()));
   };
 
   function tarjetaTestimonios() {
